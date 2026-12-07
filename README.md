@@ -21,12 +21,12 @@ uv run kit essai
 
 Les autres commandes :
 
-- `uv run kit portefeuille adresse <rôle>` affiche l'adresse du portefeuille `acheteur` ou `vendeur` ; `uv run kit portefeuille solde <rôle>` son solde.
+- `uv run kit portefeuille adresse <rôle>` affiche l'adresse du portefeuille `acheteur` ou `vendeur` ; `uv run kit portefeuille solde <rôle>` son solde, sur le réseau choisi.
 - `uv run kit facilitator` lance le facilitator de poche du réseau local, et `uv run kit vendeur` le vendeur de ton équipe, chacun dans son terminal, jusqu'à Ctrl+C. `uv run kit payer http://127.0.0.1:4021/proverbe` demande alors la route payante du vendeur, la paie, et affiche la réponse et le reçu. `essai` fait les trois d'un coup, puis arrête ce qu'il a lancé.
 - `uv run kit cle` enregistre ou remplace la clé du modèle. Colle-la dans le terminal : rien ne s'affiche, c'est normal. Elle se range dans ton dossier personnel (`.agentic-paiements/cle`), hors du dépôt : elle ne peut pas partir dans un commit. Aucune commande n'en a besoin pour l'instant.
 - `uv run kit pousser` envoie tes traces vers le dépôt de ton équipe (voir plus bas).
 
-`--reseau <nom>` choisit le réseau d'une commande ; sans lui, c'est celui de `equipe/reglages.toml`. Le kit en connaît deux, `local` et `base-sepolia`, et refuse tout autre nom.
+`--reseau <nom>` choisit le réseau d'une commande ; sans lui, c'est celui de `equipe/reglages.toml`. Le kit en connaît deux, `local` et `base-sepolia` (voir « Le réseau local » et « Le réseau de test », plus bas), et refuse tout autre nom.
 
 Les tests du kit se lancent par `uv run pytest`. Ils ne touchent pas au réseau.
 
@@ -49,6 +49,28 @@ Le réseau local est le réseau de poche du kit : il tient sur ta machine et ne 
 Le facilitator de poche y tient le rôle du facilitator public. Il vérifie l'autorisation signée avec la bibliothèque x402, comme sur un réseau de test : même signature, mêmes contrôles, mêmes refus. Puis il la règle en écrivant dans `local/registre.json` au lieu d'une chaîne. Ce fichier se lit : les soldes par adresse, en jetons, et les autorisations déjà réglées. Supprime-le pour repartir de zéro, puis dote de nouveau l'acheteur. Il n'est jamais versionné.
 
 Le prix de la route payante, le port du vendeur et l'adresse du facilitator sont dans `equipe/reglages.toml` : en changer ne demande aucune ligne de code. Au-delà d'un dollar par paiement, l'acheteur refuse de payer : c'est le plafond que la bibliothèque x402 pose par défaut, et le kit n'y touche pas.
+
+## Le réseau de test
+
+Un réseau de test est une vraie chaîne publique, tenue par des machines du monde entier comme un réseau principal, mais dont les jetons n'ont aucune valeur : ils se donnent gratuitement, ne s'échangent contre rien et ne s'achètent nulle part. On y essaie tout ce qu'on veut sans rien risquer. Le kit en connaît un, `base-sepolia`, le réseau de test de Base. Son jeton est un USDC de test, à six décimales, comme le jeton du réseau local.
+
+Le même paiement que sur le réseau local s'y joue d'une commande :
+
+```
+uv run kit portefeuille solde acheteur --reseau base-sepolia
+uv run kit controle --reseau base-sepolia
+uv run kit essai --reseau base-sepolia
+```
+
+Le code de l'acheteur et du vendeur ne change pas d'une ligne. Ce qui change est dans `equipe/reglages.toml`, rubrique `[reseaux.base-sepolia]` : le facilitator public, `https://x402.org/facilitator`, gratuit et sans clé, qui ne sert que des réseaux de test ; et le point d'accès au réseau, `https://sepolia.base.org`, où le kit lit les soldes et les transactions. Le vendeur tourne toujours sur ta machine, sur 127.0.0.1.
+
+**Doter ton portefeuille.** Sur le réseau de test, le kit ne crédite rien : les jetons viennent d'un faucet, un service public qui en donne à qui les demande. `uv run kit portefeuille doter acheteur --reseau base-sepolia` affiche la marche à suivre et l'adresse à coller. En bref : ouvre `https://faucet.circle.com` dans ton navigateur, choisis le jeton USDC et le réseau Base Sepolia, colle l'adresse de ton acheteur, valide. Le faucet décide de ce qu'il donne et du temps à attendre entre deux demandes ; il ne demande ni compte ni mot de passe. Puis vérifie avec `uv run kit portefeuille solde acheteur --reseau base-sepolia`. Seul l'acheteur a besoin d'être doté : le vendeur reçoit.
+
+**Aucun autre jeton.** Sur une chaîne, toute transaction paie des frais, dans le jeton propre au réseau. Ici, ton acheteur n'envoie pourtant aucune transaction : il signe une autorisation, un message qui dit « je permets de transférer tant d'USDC à telle adresse, avant telle heure ». Le vendeur la confie au facilitator, et c'est le facilitator qui soumet la transaction au réseau et qui en paie les frais. Ni l'acheteur ni le vendeur n'ont donc besoin d'autre chose que de l'USDC de test. Ne demande pas d'autre jeton au faucet : il ne servirait à rien.
+
+**Retrouver ton paiement.** Un explorateur est un site qui montre tout ce qui se passe sur une chaîne : chaque transaction, chaque adresse, chaque solde. Rien n'y est caché, c'est le principe d'une chaîne publique. Celui du réseau de test est `https://sepolia.basescan.org`. `uv run kit essai --reseau base-sepolia` affiche le lien vers la transaction de son paiement ; tu peux aussi coller dans la recherche de l'explorateur l'adresse de ton portefeuille, ou l'empreinte d'une transaction (`0x` suivi de soixante-quatre caractères) lue dans une trace. Tu y verras que la transaction a été envoyée par le facilitator, pas par ton acheteur, et qu'elle transfère l'USDC de test de l'acheteur au vendeur.
+
+**Quand le réseau fait attendre.** D'ordinaire, la transaction entre dans un bloc en quelques secondes. L'essai attend que la transaction soit dans un bloc, puis que les soldes aient bougé, une minute au plus ; au-delà, il le dit et te donne le lien de l'explorateur, où elle finira par apparaître. Si le facilitator, le point d'accès ou le faucet ne répondent pas, c'est souvent le réseau de la salle qui les filtre : `uv run kit controle --reseau base-sepolia` dit lequel ne répond pas. Un partage de connexion depuis un téléphone règle souvent la question. Et en attendant, `--reseau local` marche sans connexion : tout ce que tu écris pour le réseau local servira tel quel sur le réseau de test.
 
 ## Ce que le kit enregistre
 
@@ -79,17 +101,17 @@ Le kit garde une trace de ses exécutions, seul, sans que tu aies à y penser. T
 | `payer`, `payee` | l'adresse qui paie, l'adresse qui reçoit |
 | `resource` | l'adresse de la ressource demandée |
 | `scheme` | le schéma de paiement du protocole : `exact` |
-| `network` | l'identifiant du réseau, par exemple `eip155:402402` |
-| `asset`, `amount` | le jeton et le montant, en unités lisibles : `LOCAL`, `0.01` |
+| `network` | l'identifiant du réseau : `eip155:402402` pour le réseau local, `eip155:84532` pour le réseau de test |
+| `asset`, `amount` | le jeton et le montant, en unités lisibles : `LOCAL` ou `USDC`, `0.01` |
 | `payment_status` | l'état du paiement, dans les termes du protocole : `payment_required` pour le 402, `success` pour un paiement réglé, sinon la raison du refus, telle que `invalid_exact_evm_insufficient_balance` |
-| `tx_hash` | la transaction de règlement ; sur le réseau local, l'identifiant que le registre lui donne |
+| `tx_hash` | la transaction de règlement : sur le réseau de test, son empreinte, à retrouver sur l'explorateur ; sur le réseau local, l'identifiant que le registre lui donne |
 | `http_status` | le code HTTP de la réponse |
 | `delivery` | pour la livraison : `delivered`, `timeout` ou `error` |
 | `latency_ms` | la durée de l'échange HTTP de l'étape, en millisecondes ; pour la livraison, la durée de l'appel entier |
 | `response_sha256` | l'empreinte de la réponse livrée, pas la réponse elle-même |
 | `detail` | une précision : la raison d'un refus, une erreur |
 
-Ni la clé de ton portefeuille, ni la signature de l'autorisation, ni l'en-tête qui la porte n'entrent dans une trace. Les adresses des portefeuilles de test, si : un journal de paiements sans adresses ne prouverait rien, et une adresse ne porte aucun nom.
+Ni la clé de ton portefeuille, ni la signature de l'autorisation, ni l'en-tête qui la porte n'entrent dans une trace, même quand un facilitator recopie la signature dans un message d'erreur. Les adresses des portefeuilles de test, si : un journal de paiements sans adresses ne prouverait rien, et une adresse ne porte aucun nom. Sur le réseau de test, elles sont de toute façon publiques, comme chaque transaction, sur l'explorateur.
 
 **L'état de ton travail.** Une copie des fichiers de `equipe/` qui font ton travail (la liste est dans `SPEC.md`, § 7.1), dans `traces/etats/<empreinte>/`. L'empreinte résume le contenu de ces fichiers : tant qu'ils ne changent pas, rien n'est recopié. Chaque version de ton travail est ainsi gardée, que tu aies fait un commit ou non.
 

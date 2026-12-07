@@ -26,7 +26,9 @@ from pathlib import Path
 from kit import RACINE, achat, chargeur, facilitator, portefeuilles, registre, reglages, reseau_de_test, reseaux, serveurs
 
 # Le plus long que l'essai attend, sur le réseau de test, que le règlement se
-# voie au point d'accès : un bloc toutes les deux secondes, et de la marge.
+# voie au point d'accès. Base Sepolia produit plusieurs blocs par seconde
+# (mesuré au point d'accès le 7 décembre 2026) : la marge est pour le point
+# d'accès, qui peut avoir un temps de retard.
 CONFIRMATION_S = 60
 
 PLAFOND = ("le prix dépasse sans doute le plafond par paiement que la bibliothèque x402 pose par défaut, 1 dollar : "
@@ -43,6 +45,10 @@ CAUSES = {
     "invalid_exact_evm_payload_signature": ("signature refusée", "equipe/acheteur.py doit signer avec le portefeuille acheteur"),
     "invalid_exact_evm_payload_authorization_valid_before": ("autorisation expirée", HEURE),
     "invalid_exact_evm_payload_authorization_valid_after": ("autorisation pas encore valable", HEURE),
+    # Le facilitator a simulé le transfert, et la simulation a échoué sans raison connue. Vu une fois sur
+    # le réseau de test, le 7 décembre 2026 : relancé aussitôt, l'essai a réussi.
+    "invalid_exact_evm_transaction_failed": ("le facilitator n'a pas pu simuler le transfert",
+                                             "relance dans un instant ; si cela recommence, montre le résultat à l'animateur."),
 }
 
 
