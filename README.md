@@ -1,6 +1,6 @@
 # Agentic Payments
 
-Ce dépôt est le kit de démarrage de la semaine Agentic Payments, à l'EFREI : le socle commun sur lequel chaque équipe fait aboutir des paiements entre un acheteur et un vendeur, sur un réseau local puis sur un réseau de test, sans aucun fonds réel. Le kit fournit une commande unique, un contrôle de l'installation, des clés rangées hors du dépôt et des traces qu'il écrit seul.
+Ce dépôt est le kit de démarrage de la semaine Agentic Payments, à l'EFREI : le socle commun sur lequel chaque équipe fait aboutir des paiements entre un acheteur et un vendeur, sur un réseau local puis sur un réseau de test, sans aucun fonds réel. Le kit fournit une commande unique, un contrôle de l'installation, un acheteur, un vendeur et un agent d'exemple, des clés rangées hors du dépôt et des traces qu'il écrit seul.
 
 ## Démarrer
 
@@ -19,16 +19,19 @@ uv run kit essai
 
 `uv run kit` seul affiche la liste des commandes. Chaque commande rend le code 0 quand tout va bien, 1 sinon ; `--detail` montre le détail d'une erreur inattendue. Tout passe par `uv run` : pas d'environnement virtuel à activer, pas de `pip`.
 
+Windows sur processeur ARM (un Snapdragon, par exemple) : si `installer` échoue, tape `setx UV_PYTHON_ARCH x86_64`, ouvre un nouveau terminal et relance `uv run kit installer` ; uv prend alors un Python x86_64, que Windows émule (il faut uv 0.12.22 ou plus récent). Cette parade n'a pas encore été essayée sur une telle machine.
+
 Les autres commandes :
 
 - `uv run kit portefeuille adresse <rôle>` affiche l'adresse du portefeuille `acheteur` ou `vendeur` ; `uv run kit portefeuille solde <rôle>` son solde, sur le réseau choisi.
 - `uv run kit facilitator` lance le facilitator de poche du réseau local, et `uv run kit vendeur` le vendeur de ton équipe, chacun dans son terminal, jusqu'à Ctrl+C. `uv run kit payer http://127.0.0.1:4021/proverbe` demande alors la route payante du vendeur, la paie, et affiche la réponse et le reçu. `essai` fait les trois d'un coup, puis arrête ce qu'il a lancé.
-- `uv run kit cle` enregistre ou remplace la clé du modèle. Colle-la dans le terminal : rien ne s'affiche, c'est normal. Elle se range dans ton dossier personnel (`.agentic-payments/cle`), hors du dépôt : elle ne peut pas partir dans un commit. Aucune commande n'en a besoin pour l'instant.
+- `uv run kit cle` enregistre ou remplace la clé du modèle. Colle-la dans le terminal : rien ne s'affiche, c'est normal. Elle se range dans ton dossier personnel (`.agentic-payments/cle`), hors du dépôt : elle ne peut pas partir dans un commit. Seul l'agent s'en sert.
+- `uv run kit agent "<mission>"` confie une mission à l'agent de ton équipe, et `uv run kit essai --agent` joue la boucle de paiement par l'agent (voir « Ton agent », plus bas).
 - `uv run kit pousser` envoie tes traces vers le dépôt de ton équipe (voir plus bas).
 
 `--reseau <nom>` choisit le réseau d'une commande ; sans lui, c'est celui de `equipe/reglages.toml`. Le kit en connaît deux, `local` et `base-sepolia` (voir « Le réseau local » et « Le réseau de test », plus bas), et refuse tout autre nom.
 
-Les tests du kit se lancent par `uv run pytest`. Ils ne touchent pas au réseau.
+Les tests du kit se lancent par `uv run pytest`. Ils ne touchent ni au réseau ni au modèle.
 
 Pas de git sur ta machine ? Télécharge l'archive ZIP du dépôt : le kit tourne aussi depuis un dossier qui n'est pas un dépôt git.
 
@@ -72,11 +75,50 @@ Le code de l'acheteur et du vendeur ne change pas d'une ligne. Ce qui change est
 
 **Quand le réseau fait attendre.** D'ordinaire, la transaction entre dans un bloc en quelques secondes. L'essai attend que la transaction soit dans un bloc, puis que les soldes aient bougé, une minute au plus ; au-delà, il le dit et te donne le lien de l'explorateur, où elle finira par apparaître. Si le facilitator, le point d'accès ou le faucet ne répondent pas, c'est souvent le réseau de la salle qui les filtre : `uv run kit controle --reseau base-sepolia` dit lequel ne répond pas. Un partage de connexion depuis un téléphone règle souvent la question. Et en attendant, `--reseau local` marche sans connexion : tout ce que tu écris pour le réseau local servira tel quel sur le réseau de test.
 
+## Ton agent
+
+Un agent, ici, c'est un modèle de langage à qui ton code prête des outils. Tu lui confies une mission, en une phrase. Il répond par du texte, ou en demandant un outil ; `equipe/agent.py` exécute l'outil, lui rend le résultat, et recommence, jusqu'à ce que le modèle réponde sans rien demander : la mission est finie. Le modèle n'exécute rien lui-même : il demande, et le code de ton équipe fait.
+
+```
+uv run kit cle
+uv run kit essai --agent
+```
+
+`cle` enregistre la clé du modèle de ton équipe ; `uv run kit controle` dit ensuite si elle est présente. `essai --agent` lance le vendeur et, sur le réseau local, le facilitator de poche ; il donne à l'agent la mission d'obtenir un proverbe du vendeur, puis vérifie qu'un paiement et un seul a été réglé et que le proverbe livré figure dans la réponse de l'agent. Il finit par `RÉUSSITE` ou par `ÉCHEC` et sa cause. Il marche aussi avec `--reseau base-sepolia`.
+
+Pour confier à l'agent une mission de ton choix, lance `uv run kit facilitator` et `uv run kit vendeur`, chacun dans son terminal, puis, dans un troisième :
+
+```
+uv run kit agent "Dis-moi combien coûte le proverbe du vendeur, à l'adresse http://127.0.0.1:4021/proverbe, et à qui irait le paiement."
+```
+
+La commande affiche chaque outil demandé et son résultat, en une ligne, puis la réponse du modèle et un bilan. Par exemple :
+
+```
+Mission confiée à l'agent, modèle claude-haiku-5-5, réseau local
+  consulter http://127.0.0.1:4021/proverbe → {"code": 402, "prix": "0.01", "jeton": "LOCAL", "reseau": "eip155:402402", "destinataire": "0xCB464F17206E3231d2e5ed…
+Réponse de l'agent :
+  Le proverbe du vendeur coûte **0,01 LOCAL**. Je n'ai rien payé : j'ai seulement consulté la ressource, qui répond par un code 402 (paiement requis).
+
+  Le paiement irait à l'adresse **0xCB464F17206E3231d2e5edd9D365d38888b712E8**, sur le réseau **eip155:402402**.
+Bilan : 2 requêtes au modèle, 1784 jetons d'entrée et 265 de sortie ; aucun achat, rien payé.
+```
+
+**Ce qu'il peut faire.** Il a deux outils. `consulter` demande une ressource sans jamais payer : il rend le code de la réponse, le contenu si elle est gratuite et, devant un 402, ce que le vendeur attend : prix, jeton, réseau, destinataire. `payer` appelle la fonction `payer` de `equipe/acheteur.py`, celle de `uv run kit payer`, avec le portefeuille acheteur : il rend le statut, le contenu livré, le montant payé et, si l'achat n'aboutit pas, le motif. C'est le modèle qui choisit l'outil, l'adresse, et le moment de s'arrêter. Son invite, le texte qu'il lit avant chaque mission, et la description de ses outils sont en tête de `equipe/agent.py` : à ton équipe de les faire évoluer.
+
+**Ce qu'il ne peut pas faire.** Rien d'autre que ses deux outils : il ne lit pas tes fichiers, ne lance aucune commande, ne voit ni la clé du modèle ni celle de ton portefeuille. Il ne se souvient de rien d'une mission à l'autre. Il paie avec le portefeuille acheteur, sur le réseau choisi, et pas au-delà de son solde ; au-delà d'un dollar par paiement, l'acheteur refuse, comme pour `uv run kit payer`. Deux bornes, enfin, arrêtent une mission : `tours_max`, le nombre de requêtes au modèle, et `jetons_de_sortie_max`, ce que le modèle écrit par requête. `uv run kit agent` finit alors par `ÉCHEC : limite atteinte`, et dit laquelle.
+
+**Ce que coûte une mission.** Chaque requête au modèle se paie, sur la cagnotte de ton équipe ; les paiements de l'agent, eux, se font en jetons de test, sans valeur. Le fournisseur facture des jetons d'un autre genre : des morceaux de texte, ceux que le modèle lit (jetons d'entrée) et ceux qu'il écrit (jetons de sortie, sa réflexion comprise). À chaque requête, le modèle relit toute la conversation, invite, outils, mission et résultats déjà rendus : une mission coûte donc plus que son nombre de tours ne le laisse croire. La mission de `essai --agent` prend trois requêtes, environ 3 100 jetons d'entrée et 400 de sortie. Avec `claude-haiku-5-5`, au tarif public lu le 7 décembre 2026 (0,10 dollar le million de jetons d'entrée, 0,50 dollar le million de jetons de sortie), cela fait environ 0,0005 dollar la mission, cinq centimes de dollar les cent missions. Le bilan de chaque commande donne ses requêtes et ses jetons ; la trace d'agent les détaille requête par requête.
+
+**Où se règle le modèle.** Dans `equipe/reglages.toml`, rubrique `[agent]` : `modele`, le modèle de langage, `claude-haiku-5-5` à la livraison, le moins cher du fournisseur qui sache appeler des outils ; `tours_max`, 8 ; `jetons_de_sortie_max`, 1 000. Un modèle plus grand coûte plus cher par jeton. Un nom que le fournisseur ne connaît pas, la commande le dit.
+
+**Pourquoi la clé ne quitte jamais ton dossier personnel.** Qui a la clé du modèle fait des requêtes que ton équipe paie. Elle se range dans `.agentic-payments/cle`, hors du dépôt : aucun commit, aucun `git push` ne peut l'emporter, et des robots lisent les dépôts publics pour y chercher justement des clés. Le kit la lit par `kit/cle.py` et ne la met que dans l'en-tête des requêtes au fournisseur, à l'adresse écrite en dur dans `kit/modele.py`. Il ne la met dans aucune variable d'environnement, qu'hériterait tout programme lancé du même terminal, ni dans une trace, ni dans une sortie. Ne la colle donc nulle part ailleurs : ni dans un fichier du dépôt, ni dans le code de `equipe/agent.py`, ni dans un message.
+
 ## Ce que le kit enregistre
 
 Le kit garde une trace de ses exécutions, seul, sans que tu aies à y penser. Tout s'écrit dans le dossier `traces/` de ton dépôt. Le kit n'envoie ces traces nulle part : elles partent avec le reste de ton travail, à chaque `git push` ou `uv run kit pousser`.
 
-**Deux commandes écrivent une trace** : `uv run kit payer` et `uv run kit essai`, une par exécution, dans `traces/paiements/`. Les autres n'en écrivent pas : ni `installer`, ni `controle`, ni `portefeuille`, ni `facilitator`, ni `vendeur`, ni `cle`, ni `pousser`. Le contrôle joue un essai, mais sur une copie du registre, sans rien dépenser et sans trace.
+**Trois commandes écrivent une trace** : `uv run kit payer` et `uv run kit essai`, une par exécution, dans `traces/paiements/` ; `uv run kit agent`, une par mission, dans `traces/agents/`, et une trace de paiement par achat de l'agent. `uv run kit essai --agent` écrit les deux. Les autres commandes n'écrivent aucune trace : ni `installer`, ni `controle`, ni `portefeuille`, ni `facilitator`, ni `vendeur`, ni `cle`, ni `pousser`. Le contrôle joue un essai, mais sur une copie du registre, sans rien dépenser et sans trace.
 
 **Une trace par exécution.** Un fichier JSON dans un sous-dossier de `traces/`, rangé par jour, nommé par l'heure (en temps universel, UTC) et un suffixe tiré au hasard. Aucun fichier commun : plusieurs machines poussent leurs traces sans se gêner. La trace s'écrit même quand l'exécution échoue ou que tu l'interromps. Ses champs forment une liste fermée, et toute trace porte au moins ceux-ci :
 
@@ -97,7 +139,7 @@ Le kit garde une trace de ses exécutions, seul, sans que tu aies à y penser. T
 | `ts` | l'instant de l'étape, en UTC, à la milliseconde |
 | `event` | `request`, `payment` ou `delivery` |
 | `call_id` | l'identifiant de l'appel, tiré au hasard par l'acheteur et transmis au vendeur dans l'en-tête `X-Call-Id` |
-| `agent_id` | l'identifiant de ton équipe et le rôle, par exemple `accueil/acheteur` ; jamais un nom |
+| `agent_id` | l'identifiant de ton équipe et le rôle, par exemple `accueil/acheteur`, ou `accueil/agent` pour un achat de l'agent ; jamais un nom |
 | `payer`, `payee` | l'adresse qui paie, l'adresse qui reçoit |
 | `resource` | l'adresse de la ressource demandée |
 | `scheme` | le schéma de paiement du protocole : `exact` |
@@ -113,6 +155,23 @@ Le kit garde une trace de ses exécutions, seul, sans que tu aies à y penser. T
 
 Ni la clé de ton portefeuille, ni la signature de l'autorisation, ni l'en-tête qui la porte n'entrent dans une trace, même quand un facilitator recopie la signature dans un message d'erreur. Les adresses des portefeuilles de test, si : un journal de paiements sans adresses ne prouverait rien, et une adresse ne porte aucun nom. Sur le réseau de test, elles sont de toute façon publiques, comme chaque transaction, sur l'explorateur.
 
+**Une trace d'agent** porte les champs communs, puis ceux-ci. Le kit les relève lui-même, à chaque requête au modèle et à chaque achat de l'agent.
+
+| Champ | Contenu |
+|---|---|
+| `modele` | le modèle de la rubrique `[agent]` de `equipe/reglages.toml` |
+| `mission` | la mission, telle que tu l'as donnée |
+| `tours` | la liste des réponses du modèle, une par requête, chacune avec ses champs : |
+| `tours[].outils` | les outils que le modèle a demandés dans cette réponse : pour chacun, `nom`, `adresse`, et `statut`, ce que l'outil lui a rendu : pour `payer`, son statut (`paye`, `gratuit`, `refuse`, `erreur`) ; pour `consulter`, le code HTTP (`402`, `200`, `404`…) ; `erreur` si l'outil a échoué ; vide si le résultat ne lui a jamais été rendu |
+| `tours[].jetons_entree`, `tours[].jetons_sortie` | les jetons que le fournisseur a comptés pour cette requête |
+| `tours[].duree_s` | la durée de la requête, en secondes |
+| `reponse` | le dernier texte du modèle |
+| `statut` | `termine` si le modèle a répondu sans rien demander, `limite` si une borne l'a arrêté, `erreur` sinon ; le champ commun `erreur` dit alors pourquoi |
+| `jetons_entree`, `jetons_sortie` | les totaux de la mission |
+| `call_ids` | les `call_id` des achats de l'agent : chacun renvoie à la trace de paiement de l'achat, dans `traces/paiements/` |
+
+Ni la clé du modèle, ni l'invite, ni le texte que les outils rendent au modèle, ni aucune signature n'entrent dans une trace d'agent. `mission` et `reponse` sont du texte libre : le kit les nettoie comme le reste (voir plus bas), et la même limite vaut.
+
 **L'état de ton travail.** Une copie des fichiers de `equipe/` qui font ton travail (la liste est dans `SPEC.md`, § 7.1), dans `traces/etats/<empreinte>/`. L'empreinte résume le contenu de ces fichiers : tant qu'ils ne changent pas, rien n'est recopié. Chaque version de ton travail est ainsi gardée, que tu aies fait un commit ou non.
 
 **Rien qui porte un nom, aucun secret.** Aucune trace ne contient ton nom d'utilisateur, le nom de ta machine, l'auteur des commits, ni rien qui te reconnaisse d'une exécution à l'autre. Avant toute écriture, le kit remplace le chemin de ton dossier personnel par `~`, ton nom d'utilisateur par `<utilisateur>`, et tout ce qui a la forme d'une clé par `<clé>`.
@@ -125,4 +184,4 @@ Une limite : le texte libre. Ce que tu écris dans ton code est recopié tel que
 
 ## Ensuite
 
-Ce qui arrive ensuite dans le kit est décrit dans `SPEC.md`, § 10.
+Les correctifs et les nouveautés du kit arrivent dans `kit/`, par un simple `git pull`. Ils ne touchent ni à `equipe/`, ni à `equipe.toml`, ni à ce fichier, ni à `JOURNAL.md` : ceux-là sont à ton équipe. En retour, ne modifie pas `kit/`.

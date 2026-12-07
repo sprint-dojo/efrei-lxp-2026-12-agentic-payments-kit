@@ -51,7 +51,9 @@ uv run kit facilitator                 lance le facilitator de poche du réseau 
 uv run kit vendeur                     lance le vendeur de l'équipe, sur 127.0.0.1 seulement
 uv run kit payer <url>                 demande une ressource, la paie si elle est payante ; écrit une trace
 uv run kit essai                       joue la boucle entière : 402, paiement, règlement, 200 ; écrit une trace
-uv run pytest -q                       tous les tests, hors ligne
+uv run kit agent "<mission>"           confie une mission à l'agent de l'équipe ; requêtes payantes au modèle ; écrit une trace
+uv run kit essai --agent               la même boucle, jouée par l'agent ; requêtes payantes au modèle ; écrit deux traces
+uv run pytest -q                       tous les tests, hors ligne, sans modèle
 ```
 
 `--reseau <nom>` choisit le réseau d'une commande, parmi ceux de la liste fermée ; sans lui, c'est celui de `equipe/reglages.toml`. La liste complète des commandes est dans `SPEC.md`, § 4. Tout passe par `uv run`. On n'active jamais d'environnement virtuel, on n'appelle jamais `pip`.
