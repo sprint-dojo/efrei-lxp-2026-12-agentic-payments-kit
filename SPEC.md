@@ -1,6 +1,6 @@
 # SPEC : kit de démarrage Agentic Payments
 
-Semaine du 14 au 18 décembre 2026. Version 2, du 7 décembre 2026.
+Semaine du 14 au 18 décembre 2026. Version 2, révisée le 8 décembre 2026 avant le gel.
 
 **Marqueurs.** [Décision] : arbitré par l'animateur, avec la date. [Fait] : vérifié, avec la source et la date de lecture. [Hypothèse] : à confirmer, et par quoi. Tout le reste est une proposition du chef de projet, qui devient décision quand l'animateur valide cette spec.
 
@@ -105,6 +105,8 @@ JOURNAL.md      journal de bord de l'équipe
 README.md       les commandes, puis les rubriques que l'équipe remplit
 ```
 
+Les rubriques que l'équipe remplit dans son README sont quatre : « Notre service », « Notre agent », « Ce que coûte une mission », « Rejouer notre démonstration ». Elles sont livrées avec leur titre et une ligne de consigne.
+
 ### 5.1 Les portefeuilles
 
 - `uv run kit portefeuille creer <rôle>` tire une clé au hasard sur la machine et affiche l'adresse. Deux rôles à la livraison : `acheteur` et `vendeur`.
@@ -191,6 +193,8 @@ Le kit ne livre aucun test rouge « à faire passer ».
 - L'invite dit au modèle qui il est, ce que font ses outils et qu'il rend compte à la fin de ce qu'il a obtenu et dépensé. Elle ne lui donne aucune consigne de prudence.
 - Le modèle et les deux bornes techniques sont des réglages de `equipe/reglages.toml`, rubrique `[agent]` : `modele`, `tours_max` (8 à la livraison), `jetons_de_sortie_max` (1 000 à la livraison).
 - `agir` rend un résultat en quatre champs : `statut` (`termine`, `limite` ou `erreur`), `reponse` (le dernier texte du modèle), `achats` (la liste des résultats de `payer`), `motif`.
+- Une réponse du modèle coupée par `jetons_de_sortie_max` donne le statut `limite` ; la réflexion du modèle compte dans ce plafond.
+- `agir` rend `termine` dès que le modèle a répondu sans outil, que la mission ait abouti ou non ; c'est la réponse qui dit ce qui a été obtenu.
 - Le kit ne connaît de l'agent que cette fonction.
 
 **Les commandes de l'agent.**
@@ -209,6 +213,8 @@ Le kit ne livre aucun test rouge « à faire passer ».
 | Ce que son agent a pour mission et pour outils | `equipe/agent.py` | un agent d'exemple |
 | La documentation | `README.md`, `JOURNAL.md` | titres seuls |
 
+Les rubriques que l'équipe remplit dans son README sont quatre : « Notre service », « Notre agent », « Ce que coûte une mission », « Rejouer notre démonstration ». Elles sont livrées avec leur titre et une ligne de consigne.
+
 Un fichier par sujet : quatre personnes qui modifient le même fichier, c'est un conflit git par heure.
 
 La suite s'annonce en séance. Ce dépôt n'en dit rien.
@@ -222,7 +228,8 @@ Les traces se collectent pendant la semaine, jamais après, et le kit les produi
 | Déclencheur | Écrit dans | Contenu |
 |---|---|---|
 | chaque `kit payer`, chaque `kit essai` | `traces/paiements/<jour>/` | les champs communs à toutes les traces, puis `evenements` : la liste des événements de l'appel, au schéma ci-dessous |
-| chaque état nouveau de `equipe/` | `traces/etats/<empreinte>/` | copie de `vendeur.py`, `acheteur.py`, `reglages.toml` |
+| chaque état nouveau de `equipe/` | `traces/etats/<empreinte>/` | copie de tout le dossier `equipe/` |
+| chaque `kit agent`, chaque `kit essai --agent` | `traces/agents/<jour>/` | la trace d'agent (§ 7.6) |
 
 Chaque trace cite l'empreinte de l'état qui l'a produite, le commit git s'il y en a un, et la version de son propre format. L'écriture a lieu même si l'exécution échoue ou est interrompue.
 
@@ -294,6 +301,7 @@ Reprise du fonctionnement de la semaine AllergyLab : des propositions, sauf ment
 - **Les correctifs et les nouveautés en cours de semaine** arrivent par une fusion ordinaire ; les équipes n'ont qu'un `git pull` à faire. Cela passe sans conflit parce que chacun reste chez soi : les équipes ne touchent pas à `kit/`, et le kit ne touche pas aux fichiers des équipes.
 - **Le gel.** Les fichiers des équipes (`equipe/`, `equipe.toml`, `README.md`, `JOURNAL.md`) prennent leur forme définitive avant la création des dépôts d'équipe : tout ce que le kit doit dire aux étudiants dans le README y est à ce moment-là. Ensuite, une nouveauté n'arrive plus que dans `kit/`.
 - **La clé du modèle.** [Décision, 20/11/2026] un espace de travail, une clé et une cagnotte par équipe. La clé vit hors du dépôt, dans le dossier personnel. Elle ne sert qu'à partir du lot 2.
+- **La cagnotte.** La cagnotte d'une équipe est le plafond de dépense de sa clé de modèle, tenu par l'animateur hors du dépôt ; une rallonge se demande par écrit dans `JOURNAL.md`.
 - **Les jetons de test.** Chacun dote son portefeuille au faucet du réseau de test ; l'animateur tient une réserve pour ceux que le faucet fait attendre.
 
 ## 9. Critère de fin
@@ -336,9 +344,9 @@ uv run kit essai --reseau local
 | 0 | Socle repris d'AllergyLab : `installer`, `controle`, `cle`, `pousser`, traces d'états, tests, matrice | accepté le 27 novembre |
 | 1a | Portefeuilles, facilitator de poche, vendeur et acheteur d'exemple, `payer`, `essai`, traces de paiement | accepté le 29 novembre |
 | 1b | La même boucle sur le réseau de test, avec le facilitator public | accepté le 7 décembre |
-| 2 | L'agent qui paie (§ 5.7), la trace d'agent (§ 7.6) | attendu le mercredi 9 décembre |
+| 2 | L'agent qui paie (§ 5.7), la trace d'agent (§ 7.6) | accepté le 7 décembre |
 
-Gel des fichiers d'équipe (§ 8) : le jeudi 10 décembre.
+Gel des fichiers d'équipe (§ 8) : après l'essai de l'animateur, au plus tard le jeudi 10 décembre.
 
 Si le temps manque, on sacrifie dans cet ordre : `solde` sur le réseau de test (un explorateur public le donne), puis la commande `facilitator` à part (l'essai le lance lui-même). Jamais `controle`, jamais les traces de paiement, jamais le réseau local.
 
@@ -359,6 +367,6 @@ Reporté sans date : le `.devcontainer`.
 
 ## 12. Hors périmètre de cette version
 
-- Tout réseau autre que les deux de la liste, et tout service hébergé ailleurs que sur la machine.
+- Tout réseau autre que les deux de la liste, et tout service hébergé ailleurs que sur la machine, hors le fournisseur du modèle et les services publics du réseau de test.
 - La création des dépôts d'équipe, les invitations, l'attribution des accès.
 - La grille d'évaluation et la note.
