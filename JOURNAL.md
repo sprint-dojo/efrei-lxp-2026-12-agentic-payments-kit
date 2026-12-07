@@ -11,3 +11,5 @@
 ## Vendredi 18 décembre
 
 ## Demandes de rallonge
+
+*Une ligne par demande : la date, ce qui a été dépensé et à quoi, ce que vous demandez. Voir « La cagnotte de ton équipe », dans README.md.*

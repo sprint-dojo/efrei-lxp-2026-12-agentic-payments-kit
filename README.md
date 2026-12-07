@@ -112,6 +112,20 @@ Bilan : 2 requêtes au modèle, 1836 jetons d'entrée et 251 de sortie ; aucun a
 
 **Pourquoi la clé ne quitte jamais ton dossier personnel.** Qui a la clé du modèle fait des requêtes que ton équipe paie. Elle se range dans `.agentic-payments/cle`, hors du dépôt : aucun commit, aucun `git push` ne peut l'emporter, et des robots lisent les dépôts publics pour y chercher justement des clés. Le kit la lit par `kit/cle.py` et ne la met que dans l'en-tête des requêtes au fournisseur, à l'adresse écrite en dur dans `kit/modele.py`. Il ne la met dans aucune variable d'environnement, qu'hériterait tout programme lancé du même terminal, ni dans une trace, ni dans une sortie. Ne la colle donc nulle part ailleurs : ni dans un fichier du dépôt, ni dans le code de `equipe/agent.py`, ni dans un message.
 
+## La cagnotte de ton équipe
+
+Chaque équipe a sa propre clé du modèle, et cette clé a un plafond de dépense : c'est la cagnotte de ton équipe. L'animateur la tient chez le fournisseur du modèle, hors du dépôt. Toutes les requêtes de l'agent y puisent, depuis toutes les machines de l'équipe.
+
+La ligne de bilan de `uv run kit agent` dit ce qu'une mission a consommé : les requêtes au modèle, les jetons d'entrée et de sortie. Le prix d'un jeton dépend du modèle : changer `modele` dans la rubrique `[agent]` de `equipe/reglages.toml` change le prix de chaque mission.
+
+Quand le plafond est atteint, le fournisseur refuse toute requête, et `uv run kit agent` finit par :
+
+```
+ÉCHEC : le fournisseur du modèle refuse la requête : la cagnotte de ton équipe est épuisée ou plafonnée. Écris une demande de rallonge dans JOURNAL.md, sous « Demandes de rallonge », et préviens l'animateur.
+```
+
+Écris alors une ligne sous « Demandes de rallonge », dans `JOURNAL.md` : la date, ce que ton équipe a dépensé et à quoi, ce qu'elle demande. Puis préviens l'animateur, qui relève le plafond.
+
 ## Ce que le kit enregistre
 
 Le kit garde une trace de ses exécutions, seul, sans que tu aies à y penser. Tout s'écrit dans le dossier `traces/` de ton dépôt. Le kit n'envoie ces traces nulle part : elles partent avec le reste de ton travail, à chaque `git push` ou `uv run kit pousser`.
@@ -183,3 +197,21 @@ Une limite : le texte libre. Ce que tu écris dans ton code est recopié tel que
 ## Ensuite
 
 Les correctifs et les nouveautés du kit arrivent dans `kit/`, par un simple `git pull`. Ils ne touchent ni à `equipe/`, ni à `equipe.toml`, ni à ce fichier, ni à `JOURNAL.md` : ceux-là sont à ton équipe. En retour, ne modifie pas `kit/`.
+
+## À vous
+
+### Notre service
+
+*Ce que vend votre vendeur, à quelle adresse et à quel prix, et à qui il peut servir.*
+
+### Notre agent
+
+*La mission que vous confiez à votre agent, ses outils, et ce que vous avez changé dans `equipe/agent.py`.*
+
+### Ce que coûte une mission
+
+*Pour une mission type, ce que dit la ligne de bilan de `uv run kit agent` : requêtes au modèle, jetons d'entrée et de sortie, montant payé.*
+
+### Rejouer notre démonstration
+
+*Les commandes, dans l'ordre, qui rejouent votre démonstration depuis un clone neuf de ce dépôt, et ce qu'elles doivent afficher.*
