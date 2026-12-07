@@ -15,7 +15,7 @@ Lire `SPEC.md` avant toute modification. Elle fait foi. Si une demande contredit
 
 ## Sept règles qui ne se négocient pas
 
-1. **Rien qui révèle la suite.** Le dépôt ne contient ni le déroulé de la semaine, ni sujet, ni corrigé, ni rien sur ce qui se fera au-delà de ce que `SPEC.md` décrit. Ni dans le code, ni dans les tests, ni dans un commentaire, ni dans un message de commit. Il ne contient aucun code d'attaque, et un test de sécurité n'y entre qu'après relecture par Adrien.
+1. **Rien qui révèle la suite.** Le dépôt ne contient ni le déroulé de la semaine, ni sujet, ni corrigé, ni rien sur ce qui se fera au-delà de ce que `SPEC.md` décrit. Ni dans le code, ni dans les tests, ni dans un commentaire, ni dans un message de commit. Il ne contient aucun code d'attaque, et un test de sécurité n'y entre qu'après relecture par l'animateur.
 2. **La frontière.** Rien du dépôt privé de production pédagogique n'entre ici. Ne jamais chercher, lire ou copier un fichier hors de ce dépôt, sauf ceux que le prompt nomme.
 3. **Aucune donnée personnelle.** Ni nom, ni prénom, ni identifiant GitHub, ni adresse de courriel, dans aucun fichier, aucune trace, aucun test.
 4. **Aucun secret.** La clé du modèle et les clés des portefeuilles vivent hors du dépôt. Elles ne sont jamais affichées, jamais journalisées, jamais écrites dans une trace. La signature d'une autorisation de paiement se traite comme un secret.
@@ -42,14 +42,19 @@ Deux publics pour le code. `kit/` est lu par des étudiants curieux : il doit ê
 ## Commandes
 
 ```
-uv run kit installer      installe Python et les dépendances ; ne demande rien
-uv run kit controle       RÉUSSITE (code 0) ou ÉCHEC (code 1) ; --hors-ligne ne sort pas de la machine
-uv run kit cle            enregistre ou remplace la clé du modèle
-uv run kit pousser        envoie les traces vers le dépôt de l'équipe
-uv run pytest -q          tous les tests, hors ligne
+uv run kit installer                   installe Python et les dépendances ; ne demande rien
+uv run kit controle                    RÉUSSITE (code 0) ou ÉCHEC (code 1) ; --hors-ligne ne sort pas de la machine
+uv run kit cle                         enregistre ou remplace la clé du modèle
+uv run kit pousser                     envoie les traces vers le dépôt de l'équipe
+uv run kit portefeuille creer <rôle>   crée le portefeuille acheteur ou vendeur ; aussi adresse, solde, doter
+uv run kit facilitator                 lance le facilitator de poche du réseau local
+uv run kit vendeur                     lance le vendeur de l'équipe, sur 127.0.0.1 seulement
+uv run kit payer <url>                 demande une ressource, la paie si elle est payante ; écrit une trace
+uv run kit essai                       joue la boucle entière : 402, paiement, règlement, 200 ; écrit une trace
+uv run pytest -q                       tous les tests, hors ligne
 ```
 
-Les commandes à venir sont décrites dans `SPEC.md`, § 4. Tout passe par `uv run`. On n'active jamais d'environnement virtuel, on n'appelle jamais `pip`.
+`--reseau <nom>` choisit le réseau d'une commande, parmi ceux de la liste fermée ; sans lui, c'est celui de `equipe/reglages.toml`. La liste complète des commandes est dans `SPEC.md`, § 4. Tout passe par `uv run`. On n'active jamais d'environnement virtuel, on n'appelle jamais `pip`.
 
 ## Vocabulaire
 
