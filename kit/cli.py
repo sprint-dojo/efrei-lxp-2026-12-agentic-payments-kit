@@ -31,6 +31,9 @@ AIDE = """Kit Agentic Payments. Usage : uv run kit <commande>
   vendeur                              lance le vendeur de l'équipe, sur la machine seulement
   payer <url>                          demande une ressource, la paie si elle est payante
   essai                                joue la boucle entière : 402, paiement, règlement, 200
+  agent "<mission>"                    confie une mission à l'agent de l'équipe, qui peut payer ;
+                                       chaque requête au modèle se paie
+  essai --agent                        la boucle entière, l'agent à la place de l'acheteur
 
 --reseau <nom> choisit le réseau d'une commande ; sans lui, c'est celui de
 equipe/reglages.toml. Le kit en connaît deux : local, le réseau de poche, qui
@@ -218,6 +221,12 @@ def essayer(arguments, options):
     return essai.commande(arguments, options)
 
 
+def agir(arguments, options):
+    from kit import mission
+
+    return mission.commande(arguments, options)
+
+
 # Chaque verbe : la fonction qui le traite, les options qu'il accepte, et
 # s'il prend des arguments.
 VERBES = {
@@ -229,7 +238,8 @@ VERBES = {
     "facilitator": (facilitator, ["--reseau", "--detail"], False),
     "vendeur": (vendeur, ["--reseau", "--detail"], False),
     "payer": (payer, ["--reseau", "--detail"], True),
-    "essai": (essayer, ["--reseau", "--detail"], False),
+    "essai": (essayer, ["--reseau", "--detail", "--agent"], False),
+    "agent": (agir, ["--reseau", "--detail"], True),
 }
 
 

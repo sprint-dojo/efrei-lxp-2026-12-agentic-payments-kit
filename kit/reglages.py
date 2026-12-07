@@ -10,6 +10,11 @@ Les adresses des services se règlent réseau par réseau, dans la rubrique
 [reseaux.<nom>] : le facilitator, et pour le réseau de test le point d'accès
 qui sert à lire un solde ou une transaction.
 
+La rubrique [agent] règle l'agent de l'équipe (SPEC § 5.7) : le modèle, et
+les deux bornes qui protègent la cagnotte, le nombre de tours et le nombre de
+jetons de sortie par requête. Seules les commandes de l'agent s'en servent :
+une rubrique absente ou fausse ne gêne pas les autres (agent_valide).
+
 Lire les réglages inscrit aussi le jeton du réseau auprès de la bibliothèque
 x402 (reseaux.declarer_jeton) : le vendeur peut alors fixer son prix en dollars.
 """
@@ -34,6 +39,9 @@ class Reglages:
     point_d_acces: str | None  # l'adresse du point d'accès du réseau choisi ; None sur le réseau local
     prix: str | None  # le prix de la route payante du vendeur
     port_vendeur: int | None
+    modele: object = None  # [agent] : le modèle de l'agent, puis ses deux bornes
+    tours_max: object = None
+    jetons_de_sortie_max: object = None
 
 
 def choisir_reseau(nom):
@@ -69,8 +77,21 @@ def lire(racine=RACINE):
     facilitator = _facilitator_choisi or adresse(services, "facilitator", reseau)
     point_d_acces = None if reseau is reseaux.LOCAL else adresse(services, "point_d_acces", reseau)
     vendeur = texte.get("vendeur", {})
+    agent = texte.get("agent") if isinstance(texte.get("agent"), dict) else {}
     return Reglages(reseau=reseau, facilitator=facilitator, point_d_acces=point_d_acces,
-                    prix=vendeur.get("prix"), port_vendeur=vendeur.get("port"))
+                    prix=vendeur.get("prix"), port_vendeur=vendeur.get("port"), modele=agent.get("modele"),
+                    tours_max=agent.get("tours_max"), jetons_de_sortie_max=agent.get("jetons_de_sortie_max"))
+
+
+def agent_valide(reglage):
+    """Les réglages de l'agent ont la bonne forme ; ReglagesIllisibles sinon, avec quoi écrire."""
+    que_faire = "Écris-le dans la rubrique [agent] de equipe/reglages.toml, ou reprends le fichier du kit : git checkout -- equipe/reglages.toml"
+    if not isinstance(reglage.modele, str) or not reglage.modele.strip():
+        raise ReglagesIllisibles(f"equipe/reglages.toml ne donne pas le modèle de l'agent, modele = \"…\". {que_faire}")
+    for nom in ("tours_max", "jetons_de_sortie_max"):
+        valeur = getattr(reglage, nom)
+        if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur < 1:
+            raise ReglagesIllisibles(f"equipe/reglages.toml ne donne pas {nom}, un nombre entier au moins égal à 1. {que_faire}")
 
 
 def adresse(services, nom, reseau):

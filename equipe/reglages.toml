@@ -31,3 +31,14 @@ facilitator = "http://127.0.0.1:4022"
 facilitator = "https://x402.org/facilitator"
 # Le point d'accès public de Base Sepolia, gratuit et limité en débit.
 point_d_acces = "https://sepolia.base.org"
+
+[agent]
+# Le modèle de langage de l'agent (equipe/agent.py), chez le fournisseur dont
+# uv run kit cle enregistre la clé : le moins cher de sa gamme qui sait
+# appeler des outils, d'après sa documentation, lue le 7 décembre 2026.
+modele = "claude-haiku-5-5"
+# Chaque requête au modèle se paie, sur la cagnotte de l'équipe. Deux bornes :
+# le nombre de requêtes au modèle par mission, au plus ;
+tours_max = 8
+# les jetons que le modèle écrit par requête, au plus, réflexion comprise.
+jetons_de_sortie_max = 1000

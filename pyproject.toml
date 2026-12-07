@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Kit de démarrage Agentic Payments : la base de travail des équipes, sur réseau de test."
 readme = "README.md"
 requires-python = "==3.12.*"
-# Trois dépendances d'exécution, figées par uv.lock (SPEC § 2).
+# Quatre dépendances d'exécution, figées par uv.lock (SPEC § 2).
 dependencies = [
     # La bibliothèque officielle du protocole x402 : evm pour signer et vérifier
     # une autorisation, httpx pour parler HTTP. Sa version ne monte que sur décision.
@@ -13,6 +13,9 @@ dependencies = [
     # exemples de la bibliothèque. Le plancher est celui que x402 demande.
     "fastapi>=0.162.0",
     "uvicorn>=0.54.0",
+    # La bibliothèque officielle du fournisseur du modèle, pour l'agent
+    # d'exemple (SPEC § 5.7). Sa version ne monte que sur décision.
+    "anthropic==2.18.0",
 ]
 
 [dependency-groups]

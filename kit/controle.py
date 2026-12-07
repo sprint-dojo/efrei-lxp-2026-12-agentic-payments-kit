@@ -166,6 +166,19 @@ def signaler_traces_non_poussees(racine):
         print(f"  INFO   traces non poussées : {non_poussees} ; pour les envoyer, uv run kit pousser")
 
 
+def signaler_cle():
+    """Une ligne d'information sur la clé du modèle, qui ne fait jamais échouer le contrôle (SPEC § 4).
+
+    Elle dit seulement si une clé est enregistrée : le contrôle n'appelle
+    jamais le modèle, chaque requête se paie.
+    """
+    valeur, provenance = cle.trouver()
+    if valeur:
+        print(f"  INFO   clé du modèle : présente ({provenance}) ; l'agent s'en sert")
+    else:
+        print("  INFO   clé du modèle : absente ; seul l'agent en a besoin. Pour l'enregistrer : uv run kit cle")
+
+
 def reseau_choisi(racine):
     try:
         return reglages.lire(racine).reseau
@@ -207,6 +220,7 @@ def controler(racine=RACINE, hors_ligne=False):
         for ligne in verifier_reseau_de_test(racine):
             lignes.append(ligne)
             afficher(*ligne)
+    signaler_cle()
     signaler_traces_non_poussees(racine)
     reussi = all(bon for bon, _, _ in lignes)
     print("RÉUSSITE" if reussi else "ÉCHEC")

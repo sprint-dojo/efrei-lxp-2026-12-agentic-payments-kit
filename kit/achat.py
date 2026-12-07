@@ -1,12 +1,16 @@
-"""Un achat tracé : `uv run kit payer <url>`, et le cœur de l'essai.
+"""Un achat tracé : `uv run kit payer <url>`, le cœur de l'essai, et les achats de l'agent.
 
 Le kit appelle payer(url) de equipe/acheteur.py, écoute les échanges HTTP de
 l'appel (kit/journal.py), puis écrit une trace dans traces/paiements/<jour>/ :
 les champs communs, puis les événements. La trace s'écrit même si l'appel
 échoue ou est interrompu.
+
+L'agent de l'équipe achète par par_l_agent(url) : le même achat, tracé de
+même, avec agent_id égal à l'équipe suivie de /agent (SPEC § 7.6).
 """
 
 import traceback
+from contextlib import contextmanager
 
 from kit import RACINE, chargeur, journal, portefeuilles, traces
 
@@ -47,9 +51,9 @@ def appeler(url, racine=RACINE, detail=False):
     return resultat
 
 
-def acheter(url, racine=RACINE, tracer=True, detail=False):
-    """(résultat, événements, écoute) d'un appel à payer(url) ; tracer : écrire la trace."""
-    agent = f"{traces.lire_equipe(racine) or ''}/acheteur"
+def acheter(url, racine=RACINE, tracer=True, detail=False, role="acheteur"):
+    """(résultat, événements, écoute) d'un appel à payer(url) ; tracer : écrire la trace ; role : qui achète."""
+    agent = f"{traces.lire_equipe(racine) or ''}/{role}"
     resultat, notes = None, {}
 
     def noter(trace):
@@ -81,12 +85,64 @@ class Brouillon:
         self.champs.update(champs)
 
 
+# --- Les achats de l'agent -------------------------------------------------------
+
+# La mission en cours : où écrire les traces des achats de l'agent, --detail,
+# et la liste où kit/mission.py les relève. pour_l_agent() la règle.
+_mission = {"racine": RACINE, "detail": False, "achats": []}
+
+
+@contextmanager
+def pour_l_agent(racine=RACINE, detail=False):
+    """Le temps du bloc, les achats de l'agent se tracent sous racine ; rend la liste où ils se relèvent.
+
+    Chaque entrée de la liste : (résultat, événements, écoute) d'un achat.
+    """
+    global _mission
+    avant, _mission = _mission, {"racine": racine, "detail": detail, "achats": []}
+    try:
+        yield _mission["achats"]
+    finally:
+        _mission = avant
+
+
+def par_l_agent(url):
+    """Un achat de l'agent : payer(url) de equipe/acheteur.py, au contrat, tracé avec agent_id <équipe>/agent.
+
+    Chaque texte du résultat est rendu sans la signature : il part au modèle.
+    """
+    resultat, evenements, ecoute = acheter(url, _mission["racine"], detail=_mission["detail"], role="agent")
+    _mission["achats"].append((resultat, evenements, ecoute))
+    return {nom: ecoute.taire(valeur) if isinstance(valeur, str) else valeur for nom, valeur in resultat.items()}
+
+
+# --- Dire un achat -----------------------------------------------------------------
+
+
+def montant(recu):
+    """« 0.01 LOCAL » : le montant d'un reçu, en unités lisibles ; vide sans reçu."""
+    if not recu:
+        return ""
+    jeton, valeur = journal.lisible({"asset": recu.get("jeton", ""), "network": recu.get("reseau", ""),
+                                     "amount": recu.get("montant", "0")})
+    return f"{valeur} {jeton}"
+
+
 def decrire_recu(recu):
     """« 0.01 LOCAL à 0x…, réseau eip155:402402, transaction 0x… »."""
-    jeton, montant = journal.lisible({"asset": recu.get("jeton", ""), "network": recu.get("reseau", ""),
-                                      "amount": recu.get("montant", "0")})
-    return (f"{montant} {jeton} à {recu.get('destinataire', '')}, réseau {recu.get('reseau', '')}, "
+    return (f"{montant(recu)} à {recu.get('destinataire', '')}, réseau {recu.get('reseau', '')}, "
             f"paiement {recu.get('paiement', '')}, transaction {recu.get('transaction', '') or 'aucune'}")
+
+
+def raison_courte(raison, longueur=80):
+    """Une raison de refus en quelques mots : sa première ligne, sans le détail qui suit « : ».
+
+    Un code du protocole, comme invalid_exact_evm_insufficient_balance, reste
+    tel quel. Un message inconnu peut faire des lignes : --detail le montre en entier.
+    """
+    lignes = str(raison).strip().splitlines()
+    tete = lignes[0].split(": ", 1)[0].strip() if lignes else ""
+    return tete if len(tete) <= longueur else tete[:longueur].rstrip() + "…"
 
 
 def commande(arguments, options):
@@ -105,5 +161,13 @@ def commande(arguments, options):
     if resultat["statut"] in ("paye", "gratuit"):
         print(f"RÉUSSITE : {'payé' if resultat['statut'] == 'paye' else 'gratuit, rien à payer'}")
         return 0
-    print(f"ÉCHEC : {'refusé' if resultat['statut'] == 'refuse' else 'erreur'}, {taire(resultat['motif'])}")
+    motif = taire(resultat["motif"])
+    if resultat["statut"] == "refuse":
+        # Une raison de refus inconnue peut être longue : en quelques mots, sauf avec --detail.
+        if "--detail" in options or raison_courte(motif) == motif.strip():
+            print(f"ÉCHEC : refusé, {motif}")
+        else:
+            print(f"ÉCHEC : refusé, {raison_courte(motif)}. Relance avec --detail pour lire la raison entière.")
+        return 1
+    print(f"ÉCHEC : erreur, {motif}")
     return 1

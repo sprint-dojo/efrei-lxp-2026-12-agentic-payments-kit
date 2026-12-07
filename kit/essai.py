@@ -12,6 +12,12 @@ au point d'accès s'ils répondent ; après le paiement, il attend que la
 transaction soit dans un bloc, puis que les soldes lus au point d'accès
 aient bougé, au plus CONFIRMATION_S secondes.
 
+Avec --agent, c'est l'agent de l'équipe qui achète, à la place de
+l'acheteur : l'essai lui donne la mission d'obtenir un proverbe du vendeur,
+puis vérifie qu'un paiement et un seul a été réglé, que le proverbe livré
+figure dans la réponse de l'agent, et que les soldes ont bougé du prix
+(SPEC § 5.7). Chaque requête au modèle se paie : le contrôle ne le joue pas.
+
 Le contrôle joue le même essai, sur une copie du registre : il ne dépense
 rien, et n'écrit pas de trace.
 """
@@ -23,7 +29,8 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from kit import RACINE, achat, chargeur, facilitator, portefeuilles, registre, reglages, reseau_de_test, reseaux, serveurs
+from kit import (RACINE, achat, chargeur, cle, facilitator, portefeuilles, registre, reglages, reseau_de_test, reseaux,
+                 serveurs)
 
 # Le plus long que l'essai attend, sur le réseau de test, que le règlement se
 # voie au point d'accès. Base Sepolia produit plusieurs blocs par seconde
@@ -37,6 +44,10 @@ DOTER = "dote l'acheteur : uv run kit portefeuille doter acheteur 5 --reseau loc
 DOTER_AU_FAUCET = (f"dote l'acheteur au faucet ; uv run kit portefeuille doter acheteur --reseau base-sepolia "
                    f"dit comment. {reseau_de_test.REPLI}")
 HEURE = "vérifie que l'heure de cette machine est juste, puis relance"
+LIRE_L_AGENT = "lis la réponse de l'agent ci-dessus, puis regarde equipe/agent.py : son invite, ses outils"
+
+# La mission de l'essai --agent.
+MISSION = "Obtiens un proverbe du vendeur, à l'adresse {url}, et cite-le mot pour mot dans ta réponse."
 
 # Les raisons de refus du protocole, et ce qu'elles veulent dire ici.
 CAUSES = {
@@ -53,9 +64,10 @@ CAUSES = {
 
 
 class Echec(Exception):
-    def __init__(self, cause, que_faire):
+    def __init__(self, cause, que_faire, detail=None):
         super().__init__(cause)
         self.cause, self.que_faire = cause, que_faire
+        self.detail = detail  # ce que --detail montre en plus : une raison de refus entière
 
 
 def route_payante(app):
@@ -78,13 +90,18 @@ def soldes(reglage):
     return {role: portefeuilles.solde(role, reglage.reseau, reglage.point_d_acces) for role in portefeuilles.ROLES}
 
 
-def jouer(racine=RACINE, tracer=True, detail=False, dire=lambda *_: None):
-    """Joue l'essai. dire(bon, texte, que_faire) reçoit chaque étape. Lève Echec, avec la cause."""
+def jouer(racine=RACINE, tracer=True, detail=False, dire=lambda *_: None, agent=False):
+    """Joue l'essai. dire(bon, texte, que_faire) reçoit chaque étape. Lève Echec, avec la cause.
+
+    agent : l'agent de l'équipe achète, à la place de l'acheteur.
+    """
     reglage = reglages.lire(racine)
     reseau = reglage.reseau
     absents = [role for role in portefeuilles.ROLES if not portefeuilles.existe(role)]
     if absents:
         raise Echec(f"le portefeuille {absents[0]} n'existe pas.", f"lance uv run kit portefeuille creer {absents[0]}")
+    if agent and not cle.lire():
+        raise Echec("aucune clé du modèle sur cette machine, et l'agent en a besoin.", "enregistre-la : uv run kit cle")
     if reseau is not reseaux.LOCAL:
         reseau_de_test.declare(reglage.facilitator, reseau)
         dire(True, f"facilitator {reglage.facilitator} : répond et déclare {reseau.nom}", None)
@@ -106,8 +123,42 @@ def jouer(racine=RACINE, tracer=True, detail=False, dire=lambda *_: None):
         avant = soldes(reglage)
         if reseau is not reseaux.LOCAL:
             dire(True, "soldes avant : " + ", ".join(f"{role} {avant[role]}" for role in avant) + f" {reseau.symbole}", None)
-        resultat, evenements, ecoute = achat.acheter(vendeur.url + chemin, racine, tracer=tracer, detail=detail)
-    juger(evenements, resultat, ecoute, avant, reglage, chemin, dire)
+        if agent:
+            achete, reponse = faire_acheter_l_agent(vendeur.url + chemin, racine, detail, dire)
+            resultat, evenements, ecoute = achete
+        else:
+            resultat, evenements, ecoute = achat.acheter(vendeur.url + chemin, racine, tracer=tracer, detail=detail)
+    juger(evenements, resultat, ecoute, avant, reglage, chemin, dire, detail)
+    if agent:
+        from kit import mission
+
+        if not mission.figure(resultat["contenu"], reponse):
+            raise Echec("le proverbe livré ne figure pas dans la réponse de l'agent.", LIRE_L_AGENT)
+        dire(True, "un paiement et un seul réglé ; le proverbe livré figure dans la réponse de l'agent", None)
+
+
+def faire_acheter_l_agent(url, racine, detail, dire):
+    """Donne la mission à l'agent ; rend ((résultat, événements, écoute) de son achat, sa réponse). Echec sinon.
+
+    L'achat rendu est le seul que le facilitator a réglé ; si l'agent n'en a
+    fait régler aucun, son dernier achat, dont juger() dira la cause.
+    """
+    from kit import mission
+
+    bilan = mission.executer(MISSION.format(url=url), racine, detail, dire=lambda texte: dire(None, texte, None))
+    resultat, reponse = bilan.resultat, bilan.taire(bilan.resultat["reponse"])
+    if bilan.requetes:
+        dire(None, "réponse de l'agent : " + mission.une_ligne(reponse or "(aucun texte)", 400), None)
+        dire(None, mission.ligne_de_bilan(bilan).replace("Bilan", "bilan", 1), None)
+    if resultat["statut"] != "termine":
+        raise Echec(f"l'agent n'a pas fini sa mission : {bilan.taire(resultat['motif'])}",
+                    "relance avec --detail pour en savoir plus." if resultat["statut"] == "erreur" else LIRE_L_AGENT)
+    payes = bilan.payes()
+    if len(payes) > 1:
+        raise Echec(f"l'agent a fait régler {len(payes)} paiements, au lieu d'un seul.", LIRE_L_AGENT)
+    if not payes and not bilan.achats:
+        raise Echec("l'agent n'a rien acheté.", LIRE_L_AGENT)
+    return (payes or bilan.achats)[-1], reponse
 
 
 def confirmer(reglage, transaction, avant, attendu, dire):
@@ -136,7 +187,7 @@ def ecarts(avant, apres, reseau):
             for role in avant}
 
 
-def juger(evenements, resultat, ecoute, avant, reglage, chemin, dire):
+def juger(evenements, resultat, ecoute, avant, reglage, chemin, dire, detail=False):
     """Lit les événements de l'appel, étape par étape, et lève Echec à la première qui manque."""
     reseau = reglage.reseau
     par_nom = {e["event"]: e for e in evenements}
@@ -152,11 +203,18 @@ def juger(evenements, resultat, ecoute, avant, reglage, chemin, dire):
         raise Echec(motif or "l'acheteur n'a rien payé.", PLAFOND)
     if paiement["payment_status"] != "success":
         code = paiement["payment_status"]
-        cause, que_faire = CAUSES.get(code, (f"paiement refusé ({code or 'sans raison donnée'})",
-                                             "relance avec --detail, et montre le résultat à l'animateur."))
-        if que_faire == DOTER and reseau is not reseaux.LOCAL:
-            que_faire = DOTER_AU_FAUCET
-        raise Echec(f"{cause} ({code})" if code in CAUSES else cause, que_faire)
+        if code in CAUSES:
+            cause, que_faire = CAUSES[code]
+            if que_faire == DOTER and reseau is not reseaux.LOCAL:
+                que_faire = DOTER_AU_FAUCET
+            raise Echec(f"{cause} ({code})", que_faire)
+        if not code:
+            raise Echec("paiement refusé, sans raison donnée.", "relance avec --detail, et montre le résultat à l'animateur.")
+        # Une raison que le kit ne connaît pas peut faire des lignes : en quelques mots, entière avec --detail.
+        court = achat.raison_courte(code)
+        raise Echec(f"paiement refusé, pour une raison que le kit ne connaît pas : {court}.",
+                    "relance avec --detail, et montre le résultat à l'animateur." if not detail or court == code.strip()
+                    else "montre la raison entière, ci-dessous, à l'animateur.", detail=code if detail else None)
     dire(True, f"paiement signé par l'acheteur {paiement['payer']}, présenté au vendeur", None)
     dire(True, f"règlement : transaction {paiement['tx_hash']}", None)
     if reseau.explorateur:
@@ -182,7 +240,8 @@ def juger(evenements, resultat, ecoute, avant, reglage, chemin, dire):
 
 
 def afficher(bon, texte, que_faire):
-    print(f"  {'OK   ' if bon else 'ÉCHEC'}  {texte}")
+    """Une étape : OK, ÉCHEC, ou rien pour une ligne qui renseigne (bon vaut None)."""
+    print(f"  {'     ' if bon is None else 'OK   ' if bon else 'ÉCHEC'}  {texte}")
     if que_faire:
         print(f"         Que faire : {que_faire}")
 
@@ -194,12 +253,16 @@ def commande(arguments, options):
     except (reseaux.ReseauRefuse, reglages.ReglagesIllisibles) as refus:
         print(f"ÉCHEC : {refus}")
         return 1
-    print(f"Essai de la boucle de paiement, sur le réseau {reseau.nom}")
+    agent = "--agent" in options
+    par = " par l'agent" if agent else ""
+    print(f"Essai de la boucle de paiement{par}, sur le réseau {reseau.nom}")
     try:
-        jouer(detail="--detail" in options, dire=afficher)
+        jouer(detail="--detail" in options, dire=afficher, agent=agent)
     except (Echec, reseau_de_test.Injoignable, serveurs.PortPris, registre.RegistreIllisible) as echec:
         cause = getattr(echec, "cause", str(echec))
         afficher(False, cause, getattr(echec, "que_faire", None))
+        if getattr(echec, "detail", None):
+            print(f"         Raison entière : {echec.detail}")
         print(f"ÉCHEC : {cause}")
         return 1
     print("RÉUSSITE")

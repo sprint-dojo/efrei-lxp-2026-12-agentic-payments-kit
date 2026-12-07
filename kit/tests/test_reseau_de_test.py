@@ -222,15 +222,22 @@ def test_signature_recopiee_par_le_facilitator(tmp_path, portefeuilles_de_test, 
 
     assert code == 1, sortie
     if reglement_brut:
-        assert "ÉCHEC : paiement refusé (Facilitator settle failed (400): " in sortie
+        # Une raison inconnue, et longue : en une phrase, puis entière avec --detail seulement.
+        assert sortie.strip().splitlines()[-1] == (
+            "ÉCHEC : paiement refusé, pour une raison que le kit ne connaît pas : Facilitator settle failed (400).")
+        assert "Raison entière" not in sortie
+        crediter("acheteur", "5")
+        code, en_detail = lancer_garde(copie, "essai", "--reseau", "base-sepolia", "--detail")
+        assert code == 1 and "         Raison entière : Facilitator settle failed (400): " in en_detail
+        sortie += en_detail
     else:
         assert "ÉCHEC : solde insuffisant (invalid_exact_evm_insufficient_balance)" in sortie
         assert "Que faire : dote l'acheteur au faucet ; uv run kit portefeuille doter acheteur --reseau base-sepolia" in sortie
         assert "--reseau local marche sans connexion" in sortie
     # Le refus a bien porté la signature, et elle n'atteint ni la console, ni la trace.
     assert signatures, "le facilitator n'a rien reçu"
-    (trace,) = traces_de_paiement(copie)
-    ecrit = (sortie + json.dumps(trace)).lower()
+    trace, *autres = traces_de_paiement(copie)
+    ecrit = (sortie + json.dumps([trace, *autres])).lower()
     for signature in signatures:
         brute = signature.lower().removeprefix("0x")
         for morceau in (brute, brute[:64], brute[64:128]):

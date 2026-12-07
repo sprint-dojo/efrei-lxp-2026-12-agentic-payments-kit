@@ -9,8 +9,12 @@ import json
 import re
 import socket
 import threading
+from contextlib import ExitStack
 
 import pytest
+from fastapi.responses import JSONResponse
+from starlette.middleware import Middleware
+from starlette.middleware.base import BaseHTTPMiddleware
 from x402.http.x402_http_client_base import x402HTTPClientBase
 from x402.mechanisms.evm import EthAccountSigner
 
@@ -333,10 +337,67 @@ def test_kit_vendeur_sans_portefeuille(capsys):
 
 
 def test_fichiers_de_l_equipe_tiennent_sur_un_ecran():
-    for nom in ("vendeur.py", "acheteur.py", "reglages.toml"):
-        assert len((RACINE / "equipe" / nom).read_text(encoding="utf-8").splitlines()) <= 60, nom
+    # Une soixantaine de lignes chacun, commentaires compris (SPEC § 5.4) ; l'agent, un écran et demi.
+    for nom, lignes in (("vendeur.py", 65), ("acheteur.py", 65), ("reglages.toml", 65), ("agent.py", 90)):
+        assert len((RACINE / "equipe" / nom).read_text(encoding="utf-8").splitlines()) <= lignes, nom
 
 
 def test_ce_qui_est_vendu():
     proverbes = (RACINE / "kit" / "proverbes.txt").read_text(encoding="utf-8").splitlines()
     assert 5 <= len(proverbes) <= 20 and all(proverbes)
+
+
+# --- Deux cas que payer doit dire juste (SPEC § 5.4) ---------------------------------------
+
+
+@pytest.fixture
+def vendeur_a_modifier(portefeuilles_dotes):
+    """Le facilitator de poche lancé ; rend lancer(app), qui sert une application du vendeur, et son adresse."""
+    with serveurs.EnFond(facilitator.application()) as poche:
+        reglages.choisir_facilitator(poche.url)
+        try:
+            with ExitStack() as pile:
+                yield lambda app: pile.enter_context(serveurs.EnFond(app)).url
+        finally:
+            reglages.choisir_facilitator(None)
+
+
+def test_paye_mais_rien_livre(vendeur_a_modifier):
+    app = chargeur.charger("vendeur").app
+
+    @app.middleware("http")
+    async def casser_apres_le_reglement(requete, suite):  # autour du vendeur : le règlement a eu lieu
+        reponse = await suite(requete)
+        if requete.headers.get("payment-signature") and reponse.status_code == 200:
+            return JSONResponse({"error": "panne"}, status_code=500,
+                                headers={"payment-response": reponse.headers["payment-response"]})
+        return reponse
+
+    resultat = chargeur.charger("acheteur").payer(vendeur_a_modifier(app) + "/proverbe")
+
+    assert resultat["statut"] == "erreur"
+    assert resultat["motif"] == "payé, mais rien n'a été livré : le vendeur a répondu 500"
+    (regle,) = registre.lire(LOCAL)["reglees"]
+    assert resultat["recu"]["transaction"] == regle["transaction"] and resultat["recu"]["montant"] == "10000"
+    assert resultat["contenu"] == ""
+    assert soldes() == ("4.99", "0.01")
+
+
+def test_vendeur_en_panne_rien_paye(vendeur_a_modifier):
+    app = chargeur.charger("vendeur").app
+
+    async def tomber(requete, suite):  # sous le vendeur : la route échoue, le règlement n'a pas lieu
+        return JSONResponse({"error": "panne"}, status_code=500)
+
+    app.user_middleware.append(Middleware(BaseHTTPMiddleware, dispatch=tomber))
+
+    resultat = chargeur.charger("acheteur").payer(vendeur_a_modifier(app) + "/proverbe")
+
+    assert resultat == {"statut": "erreur", "contenu": "", "recu": {}, "motif": "le vendeur a répondu 500, rien n'a été payé"}
+    assert soldes() == ("5", "0") and registre.lire(LOCAL)["reglees"] == []
+
+
+def test_raison_de_refus_courte():
+    assert achat.raison_courte("invalid_exact_evm_insufficient_balance") == "invalid_exact_evm_insufficient_balance"
+    assert achat.raison_courte('Facilitator settle failed (400): {"error": "…"}\nsuite') == "Facilitator settle failed (400)"
+    assert achat.raison_courte("x" * 200) == "x" * 80 + "…"

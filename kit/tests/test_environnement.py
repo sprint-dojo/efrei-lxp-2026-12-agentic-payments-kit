@@ -85,7 +85,7 @@ def test_gitignore():
 
 
 # Ce que le kit livre dans equipe/ : le travail d'exemple que l'équipe reprend (SPEC § 6).
-LIVRE_DANS_EQUIPE = ["acheteur.py", "reglages.toml", "vendeur.py"]
+LIVRE_DANS_EQUIPE = ["acheteur.py", "agent.py", "reglages.toml", "vendeur.py"]
 
 
 def test_equipe_livre():
@@ -93,7 +93,7 @@ def test_equipe_livre():
 
 
 # Les dépendances d'exécution, et elles seules (CLAUDE.md, règle 6).
-DEPENDANCES = ["x402[evm,httpx]==2.29.0", "fastapi>=0.162.0", "uvicorn>=0.54.0"]
+DEPENDANCES = ["x402[evm,httpx]==2.29.0", "fastapi>=0.162.0", "uvicorn>=0.54.0", "anthropic==2.18.0"]
 
 # Les portables des étudiants. Sur chacun, tout paquet qu'il installe doit
 # exister précompilé pour Python 3.12 : sans droits d'administrateur, pas de
@@ -117,10 +117,11 @@ def test_dependances_figees():
     assert projet["dependency-groups"] == {"dev": ["pytest"]}
     paquets = {paquet["name"]: paquet for paquet in lire_verrou()}
     kit = paquets[projet["project"]["name"]]
-    assert sorted(d["name"] for d in kit["dependencies"]) == ["fastapi", "uvicorn", "x402"]
+    assert sorted(d["name"] for d in kit["dependencies"]) == ["anthropic", "fastapi", "uvicorn", "x402"]
     assert [d["name"] for d in kit["dev-dependencies"]["dev"]] == ["pytest"]
-    # La version de la bibliothèque du protocole ne monte que sur décision.
+    # La version de la bibliothèque du protocole, comme celle du fournisseur du modèle, ne monte que sur décision.
     assert paquets["x402"]["version"] == "2.29.0"
+    assert paquets["anthropic"]["version"] == "2.18.0"
     assert (RACINE / ".python-version").read_text(encoding="utf-8").strip() == "3.12"
 
 
