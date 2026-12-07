@@ -6,6 +6,10 @@ choisit un autre par --reseau : le kit le note ici, par choisir_reseau(), et
 le vendeur comme l'acheteur le lisent par lire(). L'essai, qui lance son
 propre facilitator sur un port libre, en note de même l'adresse.
 
+Les adresses des services se règlent réseau par réseau, dans la rubrique
+[reseaux.<nom>] : le facilitator, et pour le réseau de test le point d'accès
+qui sert à lire un solde ou une transaction.
+
 Lire les réglages inscrit aussi le jeton du réseau auprès de la bibliothèque
 x402 (reseaux.declarer_jeton) : le vendeur peut alors fixer son prix en dollars.
 """
@@ -27,6 +31,7 @@ class ReglagesIllisibles(ValueError):
 class Reglages:
     reseau: reseaux.Reseau
     facilitator: str  # l'adresse du facilitator du réseau choisi
+    point_d_acces: str | None  # l'adresse du point d'accès du réseau choisi ; None sur le réseau local
     prix: str | None  # le prix de la route payante du vendeur
     port_vendeur: int | None
 
@@ -56,14 +61,24 @@ def lire(racine=RACINE):
     except reseaux.ReseauRefuse:
         raise reseaux.ReseauRefuse(
             f"equipe/reglages.toml choisit le réseau {texte.get('reseau')!r}, qui n'est pas dans la liste du kit "
-            f"({', '.join(reseaux.RESEAUX)}). Écris-y : reseau = \"local\""
+            f"({' et '.join(reseaux.RESEAUX)}). Écris-y : reseau = \"local\""
         ) from None
     reseaux.declarer_jeton(reseau)
-    facilitator = _facilitator_choisi or texte.get("facilitator", {}).get(reseau.nom)
-    if not isinstance(facilitator, str):
-        raise ReglagesIllisibles(
-            f"equipe/reglages.toml ne donne pas l'adresse du facilitator du réseau {reseau.nom}, "
-            f"dans sa rubrique [facilitator]. Ajoute la ligne : {reseau.nom} = \"…\""
-        )
+    rubrique = texte.get("reseaux")
+    services = rubrique.get(reseau.nom) if isinstance(rubrique, dict) else None
+    facilitator = _facilitator_choisi or adresse(services, "facilitator", reseau)
+    point_d_acces = None if reseau is reseaux.LOCAL else adresse(services, "point_d_acces", reseau)
     vendeur = texte.get("vendeur", {})
-    return Reglages(reseau=reseau, facilitator=facilitator, prix=vendeur.get("prix"), port_vendeur=vendeur.get("port"))
+    return Reglages(reseau=reseau, facilitator=facilitator, point_d_acces=point_d_acces,
+                    prix=vendeur.get("prix"), port_vendeur=vendeur.get("port"))
+
+
+def adresse(services, nom, reseau):
+    """L'adresse d'un service de la rubrique [reseaux.<nom du réseau>] ; ReglagesIllisibles si elle manque."""
+    valeur = services.get(nom) if isinstance(services, dict) else None
+    if not isinstance(valeur, str) or not valeur.strip():
+        raise ReglagesIllisibles(
+            f"equipe/reglages.toml ne donne pas l'adresse {nom} du réseau {reseau.nom}. Ajoute-la dans sa "
+            f"rubrique [reseaux.{reseau.nom}], ou reprends le fichier du kit : git checkout -- equipe/reglages.toml"
+        )
+    return valeur.strip().rstrip("/")

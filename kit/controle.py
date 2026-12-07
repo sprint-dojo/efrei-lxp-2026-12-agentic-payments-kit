@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import tomllib
 
-from kit import RACINE, cle, portefeuilles, pousser, reglages, reseaux
+from kit import RACINE, cle, portefeuilles, pousser, reglages, reseau_de_test, reseaux
 
 # « accueil » avant la constitution des équipes, puis « equipe-1 » à « equipe-19 » (SPEC § 7.2).
 EQUIPE_VALIDE = re.compile(r"accueil|equipe-(?:1[0-9]|[1-9])")
@@ -130,6 +130,32 @@ def verifier_reseau(racine):
     return True, f"réseau : {reseau.nom}, dans la liste du kit ({reseau.identifiant})", None
 
 
+def verifier_reseau_de_test(racine):
+    """Sur le réseau de test : le facilitator répond et déclare ce réseau, le point d'accès le sert (SPEC § 4).
+
+    Rend la liste des lignes ; aucune sur le réseau local, qui ne sort pas de la machine.
+    """
+    try:
+        reglage = reglages.lire(racine)
+    except (reseaux.ReseauRefuse, reglages.ReglagesIllisibles):
+        return []  # la ligne du réseau dit déjà quoi faire
+    if reglage.reseau is reseaux.LOCAL:
+        return []
+    lignes = []
+    for texte, verifier in (
+        (f"facilitator : {reglage.facilitator} répond et déclare {reglage.reseau.nom}",
+         lambda: reseau_de_test.declare(reglage.facilitator, reglage.reseau)),
+        (f"point d'accès : {reglage.point_d_acces} répond et sert {reglage.reseau.nom}",
+         lambda: reseau_de_test.verifier(reglage.point_d_acces, reglage.reseau)),
+    ):
+        try:
+            verifier()
+            lignes.append((True, texte, None))
+        except reseau_de_test.Injoignable as panne:
+            lignes.append((False, panne.cause, panne.que_faire))
+    return lignes
+
+
 def signaler_traces_non_poussees(racine):
     """Une ligne d'information, qui ne fait jamais échouer le contrôle (SPEC § 7.4).
 
@@ -138,6 +164,13 @@ def signaler_traces_non_poussees(racine):
     non_poussees = pousser.decompte(pousser.traces_non_poussees(racine) or [])
     if non_poussees:
         print(f"  INFO   traces non poussées : {non_poussees} ; pour les envoyer, uv run kit pousser")
+
+
+def reseau_choisi(racine):
+    try:
+        return reglages.lire(racine).reseau
+    except (reseaux.ReseauRefuse, reglages.ReglagesIllisibles):
+        return None
 
 
 def afficher(bon, texte, que_faire):
@@ -149,8 +182,9 @@ def afficher(bon, texte, que_faire):
 def controler(racine=RACINE, hors_ligne=False):
     """Fait toutes les vérifications, les affiche, rend 0 (réussite) ou 1 (échec).
 
-    hors_ligne : aucune vérification ne sort de la machine. Celles d'aujourd'hui
-    n'en sortent jamais, le réseau local compris : l'option est acceptée, et le restera.
+    hors_ligne : aucune vérification ne sort de la machine, quel que soit le
+    réseau choisi. Sans elle, et sur le réseau de test seulement, le contrôle
+    demande au facilitator public et au point d'accès s'ils répondent.
     """
     print("Contrôle du kit Agentic Payments")
     lignes = [
@@ -166,6 +200,13 @@ def controler(racine=RACINE, hors_ligne=False):
 
         lignes.append(essai.controler(racine))
         afficher(*lignes[-1])
+    if hors_ligne:
+        if reseau_choisi(racine) not in (None, reseaux.LOCAL):
+            print("  INFO   facilitator et point d'accès du réseau de test : non contrôlés, --hors-ligne ne sort pas de la machine")
+    else:
+        for ligne in verifier_reseau_de_test(racine):
+            lignes.append(ligne)
+            afficher(*ligne)
     signaler_traces_non_poussees(racine)
     reussi = all(bon for bon, _, _ in lignes)
     print("RÉUSSITE" if reussi else "ÉCHEC")

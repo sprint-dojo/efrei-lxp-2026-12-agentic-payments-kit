@@ -218,7 +218,7 @@ def test_commande_facilitator_port_pris(monkeypatch, capsys):
         port = occupe.getsockname()[1]
         vrais = reglages.lire()
         monkeypatch.setattr(reglages, "lire", lambda *_: reglages.Reglages(
-            reseau=LOCAL, facilitator=f"http://127.0.0.1:{port}", prix=vrais.prix, port_vendeur=vrais.port_vendeur,
+            reseau=LOCAL, facilitator=f"http://127.0.0.1:{port}", point_d_acces=None, prix=vrais.prix, port_vendeur=vrais.port_vendeur,
         ))
         assert cli.main(["facilitator"]) == 1
     assert capsys.readouterr().out.startswith(f"Le port {port} est déjà pris sur cette machine")

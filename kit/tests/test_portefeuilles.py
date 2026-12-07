@@ -15,7 +15,7 @@ import pytest
 from eth_account import Account
 
 from kit import RACINE, cli, controle, portefeuilles, registre, reseaux, traces
-from kit.reseaux import LOCAL
+from kit.reseaux import BASE_SEPOLIA, LOCAL
 
 from conftest import copier_kit
 
@@ -202,29 +202,50 @@ def test_controle_cle_de_portefeuille_dans_le_depot(tmp_path, monkeypatch, porte
 
 
 def test_liste_fermee():
-    assert list(reseaux.RESEAUX) == ["local"]
-    assert reseaux.choisir("local") is LOCAL
+    assert list(reseaux.RESEAUX) == ["local", "base-sepolia"]
+    assert reseaux.choisir("local") is LOCAL and reseaux.choisir("base-sepolia") is BASE_SEPOLIA
     # Un identifiant qu'aucun réseau public ne porte, un jeton à six décimales comme l'USDC.
     assert LOCAL.identifiant == "eip155:402402" and LOCAL.decimales == 6
-    with pytest.raises(reseaux.ReseauRefuse, match="ne connaît que local"):
-        reseaux.choisir("base-sepolia")
+    # Les noms ressemblants ne passent pas : la liste se compare telle quelle.
+    for nom in ("sepolia", "ba" + "se", "Base-Sepolia", "base-sepolia "):
+        with pytest.raises(reseaux.ReseauRefuse, match="ne connaît que local et base-sepolia"):
+            reseaux.choisir(nom)
+
+
+def test_base_sepolia_comme_la_bibliotheque():
+    # L'identifiant, le jeton et son domaine signé sont ceux que x402 connaît
+    # pour ce réseau, à la version du verrouillage : rien n'est écrit de mémoire.
+    from x402.mechanisms.evm import DEFAULT_ASSETS
+
+    (jeton,) = DEFAULT_ASSETS[BASE_SEPOLIA.identifiant]
+    assert (jeton["asset"], jeton["name"], jeton["version"], jeton["decimals"], jeton["symbol"]) == (
+        BASE_SEPOLIA.jeton, BASE_SEPOLIA.nom_du_jeton, BASE_SEPOLIA.version_du_jeton, BASE_SEPOLIA.decimales,
+        BASE_SEPOLIA.symbole,
+    )
 
 
 @pytest.mark.parametrize("appel", [
-    ["portefeuille", "solde", "acheteur", "--reseau", "base-sepolia"],
+    ["portefeuille", "solde", "acheteur", "--reseau", "ba" + "se"],
     ["portefeuille", "doter", "acheteur", "5", "--reseau", "sepolia"],
     ["controle", "--hors-ligne", "--reseau", "reseau-invente"],
-    ["facilitator", "--reseau", "base-sepolia"],
+    ["essai", "--reseau", "base-main" + "net"],
 ])
 def test_reseau_hors_liste_refuse(appel, portefeuilles_dotes, capsys):
-    # Contre-épreuve de SPEC § 9 : un réseau hors liste est refusé.
+    # Contre-épreuve de SPEC § 9 : un réseau hors liste est refusé, avant toute connexion.
     assert cli.main(appel) == 1
     nom = appel[appel.index("--reseau") + 1]
     assert capsys.readouterr().out.strip() == (
-        f"Réseau refusé : le réseau {nom!r} n'est pas dans la liste du kit, qui ne connaît que local. "
-        "Relance la commande avec --reseau local."
+        f"Réseau refusé : le réseau {nom!r} n'est pas dans la liste du kit, qui ne connaît que local et base-sepolia. "
+        "Relance la commande avec --reseau local, qui marche sans connexion."
     )
     assert portefeuilles.solde("acheteur", LOCAL) == "5"
+
+
+def test_facilitator_de_poche_local_seulement(portefeuilles_dotes, capsys):
+    assert cli.main(["facilitator", "--reseau", "base-sepolia"]) == 1
+    assert capsys.readouterr().out.strip() == (
+        "Le facilitator de poche ne sert que le réseau local, pas base-sepolia. Relance avec --reseau local."
+    )
 
 
 def test_option_reseau_sans_valeur(capsys):
@@ -240,4 +261,4 @@ def test_reglages_hors_liste(tmp_path, portefeuilles_dotes, capsys):
     assert controle.controler(copie, hors_ligne=True) == 1
     sortie = capsys.readouterr().out
     assert "ÉCHEC  réseau : hors de la liste du kit, ou réglages illisibles." in sortie
-    assert "equipe/reglages.toml choisit le réseau 'invente', qui n'est pas dans la liste du kit (local)." in sortie
+    assert "equipe/reglages.toml choisit le réseau 'invente', qui n'est pas dans la liste du kit (local et base-sepolia)." in sortie

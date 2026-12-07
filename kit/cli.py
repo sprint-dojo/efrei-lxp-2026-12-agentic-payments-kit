@@ -11,7 +11,7 @@ import sys
 import traceback
 from importlib.metadata import requires, version
 
-from kit import cle, controle, portefeuilles, pousser, reglages, reseaux
+from kit import cle, controle, portefeuilles, pousser, reglages, reseau_de_test, reseaux
 
 NOM_DU_PAQUET = "agentic-paiements-kit"
 
@@ -24,15 +24,17 @@ AIDE = """Kit Agentic Payments. Usage : uv run kit <commande>
   pousser                              envoie les traces vers le dépôt de l'équipe
   portefeuille creer <rôle>            crée le portefeuille acheteur ou vendeur
   portefeuille adresse <rôle>          affiche son adresse
-  portefeuille solde <rôle>            affiche son solde
-  portefeuille doter <rôle> <montant>  le crédite, sur le réseau local
+  portefeuille solde <rôle>            affiche son solde, sur le réseau choisi
+  portefeuille doter <rôle> <montant>  le crédite, sur le réseau local ; sur le réseau de
+                                       test, dit comment le doter au faucet
   facilitator                          lance le facilitator de poche du réseau local
   vendeur                              lance le vendeur de l'équipe, sur la machine seulement
   payer <url>                          demande une ressource, la paie si elle est payante
   essai                                joue la boucle entière : 402, paiement, règlement, 200
 
 --reseau <nom> choisit le réseau d'une commande ; sans lui, c'est celui de
-equipe/reglages.toml. Le kit ne connaît qu'un réseau : local.
+equipe/reglages.toml. Le kit en connaît deux : local, le réseau de poche, qui
+marche sans connexion, et base-sepolia, un réseau de test public.
 Ajoute --detail à une commande pour voir le détail d'une erreur inattendue ;
 pour pousser, ce que git a répondu."""
 
@@ -98,11 +100,24 @@ USAGE_PORTEFEUILLE = (
 )
 
 
+def doter_au_faucet(role, reseau):
+    """Sur le réseau de test, le kit ne crédite rien : il dit à qui demander, et quelle adresse donner."""
+    adresse = portefeuilles.adresse(role)
+    print(f"Sur le réseau {reseau.nom}, le kit ne crédite rien : les jetons de test viennent d'un faucet, "
+          "un service public qui en donne, gratuitement, à qui les demande.")
+    print(f"  1. Ouvre {reseau.faucet} dans ton navigateur.")
+    print(f"  2. Choisis le jeton {reseau.symbole} et le réseau Base Sepolia.")
+    print(f"  3. Colle l'adresse du portefeuille {role} : {adresse}")
+    print("  4. Valide la demande. Si le faucet te fait attendre, travaille sur le réseau local en attendant.")
+    print(f"Puis vérifie : uv run kit portefeuille solde {role} --reseau {reseau.nom}")
+    return 0
+
+
 def portefeuille(arguments, options):
     """creer, adresse, solde, doter (SPEC § 5.1)."""
     action, *reste = arguments or [""]
-    attendus = {"creer": 1, "adresse": 1, "solde": 1, "doter": 2}
-    if attendus.get(action) != len(reste):
+    attendus = {"creer": (1,), "adresse": (1,), "solde": (1,), "doter": (1, 2)}
+    if len(reste) not in attendus.get(action, ()):
         print(USAGE_PORTEFEUILLE)
         return 1
     role = reste[0]
@@ -115,10 +130,18 @@ def portefeuille(arguments, options):
         if action == "adresse":
             print(portefeuilles.adresse(role))
             return 0
-        reseau = reglages.lire().reseau
+        reglage = reglages.lire()
+        reseau = reglage.reseau
         if action == "solde":
-            print(f"{role} : {portefeuilles.solde(role, reseau)} {reseau.symbole} sur le réseau {reseau.nom}")
+            if reglage.point_d_acces:
+                reseau_de_test.verifier(reglage.point_d_acces, reseau)
+            print(f"{role} : {portefeuilles.solde(role, reseau, reglage.point_d_acces)} {reseau.symbole} sur le réseau {reseau.nom}")
             return 0
+        if reseau is not reseaux.LOCAL:
+            return doter_au_faucet(role, reseau)
+        if len(reste) != 2:  # sur le réseau local, doter demande un montant
+            print(USAGE_PORTEFEUILLE)
+            return 1
         try:
             nouveau = portefeuilles.doter(role, reste[1], reseau)
         except ValueError as erreur:
@@ -130,6 +153,9 @@ def portefeuille(arguments, options):
         return 0
     except (portefeuilles.PortefeuilleRefuse, reglages.ReglagesIllisibles) as erreur:
         print(phrase(str(erreur)))
+        return 1
+    except reseau_de_test.Injoignable as panne:
+        print(f"{phrase(panne.cause)} {phrase(panne.que_faire)}")
         return 1
 
 

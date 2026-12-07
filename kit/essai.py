@@ -6,6 +6,12 @@ fois avec l'acheteur de l'équipe ; il vérifie le 402, le règlement, le 200,
 et que les soldes ont bougé du prix ; il arrête ce qu'il a lancé. Rien ne
 survit à la commande, et les ports sont rendus.
 
+Sur le réseau de test, seul le vendeur tourne sur la machine : le règlement
+passe par le facilitator public. L'essai demande d'abord au facilitator et
+au point d'accès s'ils répondent ; après le paiement, il attend que la
+transaction soit dans un bloc, puis que les soldes lus au point d'accès
+aient bougé, au plus CONFIRMATION_S secondes.
+
 Le contrôle joue le même essai, sur une copie du registre : il ne dépense
 rien, et n'écrit pas de trace.
 """
@@ -13,14 +19,21 @@ rien, et n'écrit pas de trace.
 import os
 import shutil
 import tempfile
+import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from kit import RACINE, achat, chargeur, facilitator, portefeuilles, registre, reglages, reseaux, serveurs
+from kit import RACINE, achat, chargeur, facilitator, portefeuilles, registre, reglages, reseau_de_test, reseaux, serveurs
+
+# Le plus long que l'essai attend, sur le réseau de test, que le règlement se
+# voie au point d'accès : un bloc toutes les deux secondes, et de la marge.
+CONFIRMATION_S = 60
 
 PLAFOND = ("le prix dépasse sans doute le plafond par paiement que la bibliothèque x402 pose par défaut, 1 dollar : "
            "baisse-le dans equipe/reglages.toml")
 DOTER = "dote l'acheteur : uv run kit portefeuille doter acheteur 5 --reseau local"
+DOTER_AU_FAUCET = (f"dote l'acheteur au faucet ; uv run kit portefeuille doter acheteur --reseau base-sepolia "
+                   f"dit comment. {reseau_de_test.REPLI}")
 HEURE = "vérifie que l'heure de cette machine est juste, puis relance"
 
 # Les raisons de refus du protocole, et ce qu'elles veulent dire ici.
@@ -55,16 +68,22 @@ def route_payante(app):
                 "garde au moins une entrée « GET /… » dans son dictionnaire routes.")
 
 
-def soldes(reseau):
-    return {role: portefeuilles.solde(role, reseau) for role in portefeuilles.ROLES}
+def soldes(reglage):
+    return {role: portefeuilles.solde(role, reglage.reseau, reglage.point_d_acces) for role in portefeuilles.ROLES}
 
 
 def jouer(racine=RACINE, tracer=True, detail=False, dire=lambda *_: None):
     """Joue l'essai. dire(bon, texte, que_faire) reçoit chaque étape. Lève Echec, avec la cause."""
-    reseau = reglages.lire(racine).reseau
+    reglage = reglages.lire(racine)
+    reseau = reglage.reseau
     absents = [role for role in portefeuilles.ROLES if not portefeuilles.existe(role)]
     if absents:
         raise Echec(f"le portefeuille {absents[0]} n'existe pas.", f"lance uv run kit portefeuille creer {absents[0]}")
+    if reseau is not reseaux.LOCAL:
+        reseau_de_test.declare(reglage.facilitator, reseau)
+        dire(True, f"facilitator {reglage.facilitator} : répond et déclare {reseau.nom}", None)
+        reseau_de_test.verifier(reglage.point_d_acces, reseau)
+        dire(True, f"point d'accès {reglage.point_d_acces} : répond et sert {reseau.nom}", None)
     with ExitStack() as pile:
         if reseau is reseaux.LOCAL:
             poche = pile.enter_context(serveurs.EnFond(facilitator.application(reseau), detail=detail))
@@ -78,14 +97,42 @@ def jouer(racine=RACINE, tracer=True, detail=False, dire=lambda *_: None):
         chemin = route_payante(app)
         vendeur = pile.enter_context(serveurs.EnFond(app, detail=detail))
         dire(True, f"vendeur lancé sur {vendeur.url}", None)
-        avant = soldes(reseau)
+        avant = soldes(reglage)
+        if reseau is not reseaux.LOCAL:
+            dire(True, "soldes avant : " + ", ".join(f"{role} {avant[role]}" for role in avant) + f" {reseau.symbole}", None)
         resultat, evenements, ecoute = achat.acheter(vendeur.url + chemin, racine, tracer=tracer, detail=detail)
-    apres = soldes(reseau)
-    juger(evenements, resultat, ecoute, avant, apres, reseau, chemin, dire)
+    juger(evenements, resultat, ecoute, avant, reglage, chemin, dire)
 
 
-def juger(evenements, resultat, ecoute, avant, apres, reseau, chemin, dire):
+def confirmer(reglage, transaction, avant, attendu, dire):
+    """Sur le réseau de test : attend la transaction dans un bloc, puis les soldes ; rend les soldes d'après."""
+    reseau, fin = reglage.reseau, time.monotonic() + CONFIRMATION_S
+    lien = reseau.transaction(transaction)
+    recu = reseau_de_test.attendre(lambda: reseau_de_test.recu(reglage.point_d_acces, transaction), CONFIRMATION_S)
+    if recu is None:
+        raise Echec(f"la transaction n'est pas dans un bloc après {CONFIRMATION_S} secondes ; elle est peut-être encore en attente.",
+                    f"regarde-la sur l'explorateur, {lien}, puis lis les soldes : uv run kit portefeuille solde acheteur --reseau {reseau.nom}")
+    if recu.get("status") != "0x1":
+        raise Echec("la transaction est dans un bloc, mais elle a échoué : rien n'a été transféré.",
+                    f"regarde-la sur l'explorateur, {lien}, et montre-la à l'animateur.")
+    dire(True, f"confirmée dans le bloc {int(recu['blockNumber'], 16)}", None)
+
+    def bouges():
+        apres = soldes(reglage)
+        return apres if ecarts(avant, apres, reseau) == attendu else None
+
+    apres = reseau_de_test.attendre(bouges, max(fin - time.monotonic(), 0))
+    return apres or soldes(reglage)
+
+
+def ecarts(avant, apres, reseau):
+    return {role: registre.en_unites(apres[role], reseau.decimales) - registre.en_unites(avant[role], reseau.decimales)
+            for role in avant}
+
+
+def juger(evenements, resultat, ecoute, avant, reglage, chemin, dire):
     """Lit les événements de l'appel, étape par étape, et lève Echec à la première qui manque."""
+    reseau = reglage.reseau
     par_nom = {e["event"]: e for e in evenements}
     demande, paiement, livraison = par_nom.get("request"), par_nom.get("payment"), par_nom.get("delivery")
     motif = ecoute.taire(resultat["motif"])
@@ -101,18 +148,29 @@ def juger(evenements, resultat, ecoute, avant, apres, reseau, chemin, dire):
         code = paiement["payment_status"]
         cause, que_faire = CAUSES.get(code, (f"paiement refusé ({code or 'sans raison donnée'})",
                                              "relance avec --detail, et montre le résultat à l'animateur."))
+        if que_faire == DOTER and reseau is not reseaux.LOCAL:
+            que_faire = DOTER_AU_FAUCET
         raise Echec(f"{cause} ({code})" if code in CAUSES else cause, que_faire)
     dire(True, f"paiement signé par l'acheteur {paiement['payer']}, présenté au vendeur", None)
     dire(True, f"règlement : transaction {paiement['tx_hash']}", None)
+    if reseau.explorateur:
+        dire(True, f"sur l'explorateur : {reseau.transaction(paiement['tx_hash'])}", None)
     if livraison["delivery"] != "delivered":
         raise Echec(f"réglé, mais rien n'est livré ({livraison['http_status']}) : {motif}",
                     "regarde la route payante de equipe/vendeur.py, ou relance avec --detail.")
     dire(True, f"{livraison['http_status']} : livré, {ecoute.taire(resultat['contenu'])[:80]}", None)
     prix = registre.en_unites(demande["amount"], reseau.decimales)
-    bouge = {role: registre.en_unites(apres[role], reseau.decimales) - registre.en_unites(avant[role], reseau.decimales)
-             for role in avant}
+    attendu = {"acheteur": -prix, "vendeur": prix}
+    if reseau is reseaux.LOCAL:
+        apres = soldes(reglage)
+    else:
+        apres = confirmer(reglage, paiement["tx_hash"], avant, attendu, dire)
     texte = ", ".join(f"{role} {avant[role]} → {apres[role]}" for role in avant) + f" {reseau.symbole}"
-    if bouge != {"acheteur": -prix, "vendeur": prix}:
+    if ecarts(avant, apres, reseau) != attendu and reseau is not reseaux.LOCAL:
+        raise Echec(f"la transaction est confirmée, mais les soldes lus au point d'accès n'ont pas bougé du prix "
+                    f"en {CONFIRMATION_S} secondes : {texte}.",
+                    f"le point d'accès est peut-être en retard : relis-les dans une minute, uv run kit portefeuille solde acheteur --reseau {reseau.nom}")
+    if ecarts(avant, apres, reseau) != attendu:
         raise Echec(f"les soldes n'ont pas bougé du prix : {texte}.", "relance avec --detail, et montre le résultat à l'animateur.")
     dire(True, f"soldes : {texte}", None)
 
@@ -133,7 +191,7 @@ def commande(arguments, options):
     print(f"Essai de la boucle de paiement, sur le réseau {reseau.nom}")
     try:
         jouer(detail="--detail" in options, dire=afficher)
-    except (Echec, serveurs.PortPris, registre.RegistreIllisible) as echec:
+    except (Echec, reseau_de_test.Injoignable, serveurs.PortPris, registre.RegistreIllisible) as echec:
         cause = getattr(echec, "cause", str(echec))
         afficher(False, cause, getattr(echec, "que_faire", None))
         print(f"ÉCHEC : {cause}")

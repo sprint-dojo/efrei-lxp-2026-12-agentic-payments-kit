@@ -103,12 +103,18 @@ def cles_de_la_machine():
     return cles
 
 
-# --- Les soldes, sur le réseau local -------------------------------------------
+# --- Les soldes ----------------------------------------------------------------
 
 
-def solde(role, reseau):
-    """Le solde du rôle, en unités lisibles."""
-    return registre.en_texte(registre.solde(registre.lire(reseau), adresse(role), reseau), reseau.decimales)
+def solde(role, reseau, point_d_acces=None):
+    """Le solde du rôle, en unités lisibles : au registre sur le réseau local, au point d'accès sur le réseau de test."""
+    if reseau.nom == "local":
+        unites = registre.solde(registre.lire(reseau), adresse(role), reseau)
+    else:
+        from kit import reseau_de_test
+
+        unites = reseau_de_test.solde(point_d_acces, reseau, adresse(role))
+    return registre.en_texte(unites, reseau.decimales)
 
 
 def doter(role, montant, reseau):

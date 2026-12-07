@@ -11,7 +11,7 @@ import tomllib
 
 import pytest
 
-from kit import RACINE
+from kit import RACINE, reseaux
 
 from conftest import copier_kit, lancer_kit
 
@@ -222,12 +222,24 @@ def test_aucun_identifiant_de_reseau_principal():
         r"\beip155:(?:8453|1)\b|[\"']base[\"']|\bbase-main" + "net\\b|\\bethereum-main" + "net\\b",
         flags=re.IGNORECASE,
     )
+    # Tout identifiant de chaîne écrit dans le dépôt est l'un de la liste fermée.
+    identifiant = re.compile(r"\beip155:(\d+)")
+    permis = {r.identifiant.split(":")[1] for r in reseaux.RESEAUX.values()}
+    # Les jetons que x402 connaît sur les autres chaînes, réseaux principaux
+    # compris : aucune de leurs adresses n'apparaît dans le dépôt.
+    from x402.mechanisms.evm import DEFAULT_ASSETS
+
+    jetons_d_ailleurs = {jeton["asset"].lower() for chaine, jetons in DEFAULT_ASSETS.items()
+                         if chaine.split(":")[1] not in permis for jeton in jetons}
     for fichier in fichiers_publies():
         if fichier.name == "uv.lock":
             continue  # des empreintes de paquets, aucun réglage de réseau
         texte = fichier.read_bytes().decode("utf-8", errors="ignore")
+        nom = fichier.relative_to(RACINE)
         trouve = interdits.search(texte)
-        assert not trouve, f"{fichier.relative_to(RACINE)} : {trouve.group() if trouve else ''}"
+        assert not trouve, f"{nom} : {trouve.group() if trouve else ''}"
+        assert set(identifiant.findall(texte)) <= permis, f"{nom} : {set(identifiant.findall(texte)) - permis}"
+        assert not {j for j in jetons_d_ailleurs if j in texte.lower()}, nom
 
 
 def test_garde_reseau():

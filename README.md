@@ -26,7 +26,7 @@ Les autres commandes :
 - `uv run kit cle` enregistre ou remplace la clé du modèle. Colle-la dans le terminal : rien ne s'affiche, c'est normal. Elle se range dans ton dossier personnel (`.agentic-paiements/cle`), hors du dépôt : elle ne peut pas partir dans un commit. Aucune commande n'en a besoin pour l'instant.
 - `uv run kit pousser` envoie tes traces vers le dépôt de ton équipe (voir plus bas).
 
-`--reseau <nom>` choisit le réseau d'une commande ; sans lui, c'est celui de `equipe/reglages.toml`. Pour l'instant, le kit ne connaît qu'un réseau, `local`, et refuse tout autre nom.
+`--reseau <nom>` choisit le réseau d'une commande ; sans lui, c'est celui de `equipe/reglages.toml`. Le kit en connaît deux, `local` et `base-sepolia`, et refuse tout autre nom.
 
 Les tests du kit se lancent par `uv run pytest`. Ils ne touchent pas au réseau.
 
