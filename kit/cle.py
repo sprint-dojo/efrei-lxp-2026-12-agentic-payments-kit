@@ -1,11 +1,11 @@
 """La clé du modèle : où elle se range, comment le kit la lit.
 
-La clé vit hors du dépôt, dans le fichier .agentic-paiements/cle du dossier
+La clé vit hors du dépôt, dans le fichier .agentic-payments/cle du dossier
 personnel. Une clé qui n'est pas dans le dossier du dépôt ne peut pas partir
 dans un commit, même par `git add .` (SPEC § 8).
 
 Sans terminal interactif (une intégration continue, par exemple), la clé se
-lit dans la variable AGENTIC_PAIEMENTS_CLE. Le fichier passe avant la
+lit dans la variable AGENTIC_PAYMENTS_CLE. Le fichier passe avant la
 variable : `uv run kit cle` a toujours le dernier mot.
 
 Le kit ne met jamais la clé dans une variable d'environnement, ne l'affiche
@@ -21,11 +21,11 @@ from pathlib import Path
 
 from kit import RACINE
 
-VARIABLE = "AGENTIC_PAIEMENTS_CLE"
+VARIABLE = "AGENTIC_PAYMENTS_CLE"
 
 # Le dossier du kit dans le dossier personnel : rien de ce qu'il contient
 # n'est dans le dépôt.
-DOSSIER = ".agentic-paiements"
+DOSSIER = ".agentic-payments"
 
 # Le début d'une clé d'API d'Anthropic. Écrit en deux morceaux : ainsi une
 # recherche de ce début dans les fichiers du dépôt ne trouve que de vraies fuites.

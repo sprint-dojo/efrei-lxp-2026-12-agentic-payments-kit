@@ -4,7 +4,7 @@ Un portefeuille, c'est une clé privée et l'adresse qui en découle. La clé
 signe les autorisations de paiement ; l'adresse se donne à qui veut payer.
 
 La clé est tirée au hasard sur la machine, puis rangée hors du dépôt, dans
-.agentic-paiements/portefeuilles/ du dossier personnel : elle ne peut pas
+.agentic-payments/portefeuilles/ du dossier personnel : elle ne peut pas
 partir dans un commit, même par `git add .`. Elle est rangée en clair, et
 lisible du seul compte : un choix de simplicité qui ne vaut que parce que ces
 jetons n'ont aucune valeur. Elle n'est jamais affichée, ni écrite dans une

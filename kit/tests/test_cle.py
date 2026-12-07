@@ -1,7 +1,7 @@
 """La clé du modèle : rangée hors du dépôt, jamais affichée, jamais exigée par le lot 0.
 
 Aucun test ne lit la vraie clé : conftest.py donne à chacun un faux dossier
-personnel, vide, et retire la variable AGENTIC_PAIEMENTS_CLE.
+personnel, vide, et retire la variable AGENTIC_PAYMENTS_CLE.
 """
 
 import os
@@ -26,7 +26,7 @@ def test_cle_hors_du_depot(tmp_path, monkeypatch):
 
     chemin = cle.enregistrer(f"  {FAUSSE_CLE}\n")
 
-    assert chemin == maison / ".agentic-paiements" / "cle"
+    assert chemin == maison / ".agentic-payments" / "cle"
     assert not chemin.resolve().is_relative_to(RACINE.resolve())
     assert chemin.read_text(encoding="utf-8") == FAUSSE_CLE + "\n"
     if os.name == "posix":  # sous Windows, les droits ne se règlent pas ainsi
@@ -42,7 +42,7 @@ def test_cle_hors_du_depot(tmp_path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(RACINE))
     with pytest.raises(cle.CleRefusee, match="serait dans le dépôt"):
         cle.enregistrer(FAUSSE_CLE)
-    assert not (RACINE / ".agentic-paiements").exists()
+    assert not (RACINE / ".agentic-payments").exists()
 
 
 def test_fichier_puis_variable(monkeypatch):

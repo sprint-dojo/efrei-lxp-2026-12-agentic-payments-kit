@@ -104,7 +104,7 @@ README.md       les commandes, puis les rubriques que l'équipe remplit
 
 - `uv run kit portefeuille creer <rôle>` tire une clé au hasard sur la machine et affiche l'adresse. Deux rôles à la livraison : `acheteur` et `vendeur`.
 - `creer` n'écrase jamais un portefeuille existant : il le dit et rend le code 1.
-- La clé se range hors du dépôt, dans le dossier personnel (`.agentic-paiements/portefeuilles/`). Une clé qui n'est pas dans l'arbre de travail ne peut pas partir dans un commit, même par `git add .` [Décision, 20/11/2026 : aucune clé dans un dépôt].
+- La clé se range hors du dépôt, dans le dossier personnel (`.agentic-payments/portefeuilles/`). Une clé qui n'est pas dans l'arbre de travail ne peut pas partir dans un commit, même par `git add .` [Décision, 20/11/2026 : aucune clé dans un dépôt].
 - La clé n'est jamais affichée, jamais journalisée, jamais écrite dans une trace.
 - Elle est rangée en clair. C'est un choix de simplicité qui ne vaut que parce que ces jetons n'ont aucune valeur ; le README le dit sans détour.
 - Aucune commande n'importe une clé existante : un portefeuille personnel n'a rien à faire dans ce kit.

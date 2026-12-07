@@ -137,7 +137,7 @@ def test_aucune_dependance_a_compiler():
             for dependance in liste:
                 conditions.setdefault(dependance["name"], []).append(dependance.get("marker"))
     for paquet in paquets:
-        if paquet["name"] == "agentic-paiements-kit":
+        if paquet["name"] == "agentic-payments-kit":
             continue
         roues = [roue["url"].rsplit("/", 1)[1] for roue in paquet.get("wheels", [])]
         if any(roue.endswith("-none-any.whl") for roue in roues):
@@ -201,6 +201,27 @@ def test_fichiers_texte_ouverts_en_utf8():
 def test_aucun_script_shell():
     for fichier in fichiers_publies():
         assert fichier.suffix not in (".sh", ".bat", ".cmd", ".ps1"), fichier
+
+
+def test_ancien_nom_absent_des_fichiers_suivis():
+    # Le kit s'appelle agentic-payments. Son ancien nom, mi-anglais mi-français,
+    # n'est dans aucun fichier suivi, ni dans son nom ni dans son contenu, sous
+    # aucune de ses formes : avec un tiret, en majuscules avec un souligné, en
+    # minuscules avec un souligné. Il est écrit par morceaux, pour que ce
+    # fichier ne le contienne pas lui-même.
+    ancien = re.compile("agentic" + "[-_]" + "paiements", flags=re.IGNORECASE)
+    if shutil.which("git") is None:
+        pytest.skip("git absent de cette machine")
+    suivis = subprocess.run(["git", "ls-files", "-z"], cwd=RACINE, capture_output=True)
+    if suivis.returncode != 0:
+        pytest.skip("ce dossier n'est pas un dépôt git : aucun fichier n'y est suivi")
+    for nom in suivis.stdout.decode("utf-8").split("\0"):
+        fichier = RACINE / nom
+        if not nom or not fichier.is_file():
+            continue
+        assert not ancien.search(nom), nom
+        texte = fichier.read_bytes().decode("utf-8", errors="ignore")
+        assert not ancien.search(texte), nom
 
 
 # --- Les règles de CLAUDE.md qu'une machine vérifie ---------------------------------

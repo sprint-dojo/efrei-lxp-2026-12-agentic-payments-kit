@@ -37,7 +37,7 @@ def test_creer_range_la_cle_hors_du_depot(tmp_path, monkeypatch, capsys):
 
     assert cli.main(["portefeuille", "creer", "acheteur"]) == 0
 
-    chemin = maison / ".agentic-paiements" / "portefeuilles" / "acheteur.cle"
+    chemin = maison / ".agentic-payments" / "portefeuilles" / "acheteur.cle"
     assert portefeuilles.fichier("acheteur") == chemin
     assert not chemin.resolve().is_relative_to(RACINE.resolve())
     cle = la_cle("acheteur")
@@ -73,7 +73,7 @@ def test_creer_refuse_un_dossier_personnel_dans_le_depot(monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(RACINE))
     with pytest.raises(portefeuilles.PortefeuilleRefuse, match="serait dans le dépôt"):
         portefeuilles.creer("acheteur")
-    assert not (RACINE / ".agentic-paiements").exists()
+    assert not (RACINE / ".agentic-payments").exists()
 
 
 @pytest.mark.parametrize("appel", [

@@ -23,7 +23,7 @@ Les autres commandes :
 
 - `uv run kit portefeuille adresse <rôle>` affiche l'adresse du portefeuille `acheteur` ou `vendeur` ; `uv run kit portefeuille solde <rôle>` son solde, sur le réseau choisi.
 - `uv run kit facilitator` lance le facilitator de poche du réseau local, et `uv run kit vendeur` le vendeur de ton équipe, chacun dans son terminal, jusqu'à Ctrl+C. `uv run kit payer http://127.0.0.1:4021/proverbe` demande alors la route payante du vendeur, la paie, et affiche la réponse et le reçu. `essai` fait les trois d'un coup, puis arrête ce qu'il a lancé.
-- `uv run kit cle` enregistre ou remplace la clé du modèle. Colle-la dans le terminal : rien ne s'affiche, c'est normal. Elle se range dans ton dossier personnel (`.agentic-paiements/cle`), hors du dépôt : elle ne peut pas partir dans un commit. Aucune commande n'en a besoin pour l'instant.
+- `uv run kit cle` enregistre ou remplace la clé du modèle. Colle-la dans le terminal : rien ne s'affiche, c'est normal. Elle se range dans ton dossier personnel (`.agentic-payments/cle`), hors du dépôt : elle ne peut pas partir dans un commit. Aucune commande n'en a besoin pour l'instant.
 - `uv run kit pousser` envoie tes traces vers le dépôt de ton équipe (voir plus bas).
 
 `--reseau <nom>` choisit le réseau d'une commande ; sans lui, c'est celui de `equipe/reglages.toml`. Le kit en connaît deux, `local` et `base-sepolia` (voir « Le réseau local » et « Le réseau de test », plus bas), et refuse tout autre nom.
@@ -36,7 +36,7 @@ Pas de git sur ta machine ? Télécharge l'archive ZIP du dépôt : le kit tourn
 
 Un portefeuille, c'est une clé privée et l'adresse qui en découle. La clé signe les autorisations de paiement : qui l'a peut dépenser ce que le portefeuille contient. L'adresse, elle, est publique : elle se donne à qui doit te payer, se colle dans un message, s'écrit dans un fichier. Elle commence par `0x`, suivie de quarante chiffres et lettres de `a` à `f`.
 
-`uv run kit portefeuille creer <rôle>` tire une clé au hasard sur ta machine et affiche l'adresse. La clé se range dans ton dossier personnel, dans `.agentic-paiements/portefeuilles/`, hors du dépôt : même un `git add .` ne peut pas l'emporter dans un commit. Le kit ne l'affiche jamais, ne l'écrit dans aucune trace, et n'écrase jamais un portefeuille existant. `uv run kit controle` vérifie qu'elle n'est recopiée dans aucun fichier du dépôt.
+`uv run kit portefeuille creer <rôle>` tire une clé au hasard sur ta machine et affiche l'adresse. La clé se range dans ton dossier personnel, dans `.agentic-payments/portefeuilles/`, hors du dépôt : même un `git add .` ne peut pas l'emporter dans un commit. Le kit ne l'affiche jamais, ne l'écrit dans aucune trace, et n'écrase jamais un portefeuille existant. `uv run kit controle` vérifie qu'elle n'est recopiée dans aucun fichier du dépôt.
 
 Elle est rangée en clair, lisible de ton seul compte. C'est un choix de simplicité, qui ne vaut que parce que ces jetons n'ont aucune valeur : un portefeuille qui garderait de vrais fonds se protège autrement.
 

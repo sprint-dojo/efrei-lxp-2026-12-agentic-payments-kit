@@ -22,7 +22,7 @@ from pathlib import Path
 from kit import RACINE
 
 # Le dossier du réseau local. La variable sert aux tests : chacun a le sien.
-VARIABLE = "AGENTIC_PAIEMENTS_LOCAL"
+VARIABLE = "AGENTIC_PAYMENTS_LOCAL"
 
 # Un verrou plus vieux que cela vient d'un programme arrêté net : on le lève.
 VERROU_ABANDONNE_S = 30

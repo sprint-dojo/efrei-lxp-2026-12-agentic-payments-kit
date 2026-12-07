@@ -13,7 +13,7 @@ from importlib.metadata import requires, version
 
 from kit import cle, controle, portefeuilles, pousser, reglages, reseau_de_test, reseaux
 
-NOM_DU_PAQUET = "agentic-paiements-kit"
+NOM_DU_PAQUET = "agentic-payments-kit"
 
 AIDE = """Kit Agentic Payments. Usage : uv run kit <commande>
 
