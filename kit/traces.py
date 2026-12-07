@@ -4,7 +4,7 @@ Deux sortes d'écrits (SPEC § 7) :
 - la trace d'une exécution : un fichier JSON par exécution, dans
   traces/<dossier>/<jour>/, nommé par l'horodatage UTC et un suffixe tiré au
   hasard. Aucun fichier commun : deux machines ne se gênent jamais ;
-- l'état du travail de l'équipe : une copie de fichiers de equipe/ dans
+- l'état du travail de l'équipe : une copie du dossier equipe/ dans
   traces/etats/<empreinte>/, faite une seule fois par empreinte.
 
 Chaque sorte de trace a son dossier, sa liste fermée de champs et la version
@@ -50,9 +50,6 @@ from kit.controle import EQUIPE_VALIDE
 # git s'il y en a un ; en fin de trace, la durée et l'erreur éventuelle.
 CHAMPS_DE_TETE = ("format", "horodatage", "equipe", "etat", "commit")
 CHAMPS_DE_FIN = ("duree_s", "erreur")
-
-# Ce qui, dans equipe/, fait l'état du travail de l'équipe (SPEC § 7.1).
-CONTENU_ETAT = ("vendeur.py", "acheteur.py", "reglages.toml")
 
 
 @dataclass(frozen=True)
@@ -168,24 +165,23 @@ def lire_commit(racine=RACINE):
 def lire_etat(dossier):
     """Les fichiers texte de l'état, anonymisés : {chemin relatif : texte}.
 
-    dossier est equipe/, ou une copie d'état. Sont laissés de côté : les
-    fichiers cachés, __pycache__, les liens, ce qui n'est pas du texte UTF-8.
-    Les fins de ligne sont ramenées à \\n : un même travail a la même
-    empreinte sous Windows, macOS et Linux.
+    dossier est equipe/, ou une copie d'état. Tout le dossier fait l'état du
+    travail de l'équipe, sous-dossiers compris (SPEC § 7.1). Sont laissés de
+    côté : les fichiers cachés, __pycache__, les liens, ce qui n'est pas du
+    texte UTF-8. Les fins de ligne sont ramenées à \\n : un même travail a la
+    même empreinte sous Windows, macOS et Linux.
     """
     etat = {}
-    for nom in CONTENU_ETAT:
-        chemin = dossier / nom
-        for fichier in sorted(chemin.rglob("*")) if chemin.is_dir() else [chemin]:
-            relatif = fichier.relative_to(dossier)
-            cache = any(partie.startswith(".") or partie == "__pycache__" for partie in relatif.parts)
-            if cache or fichier.is_symlink() or not fichier.is_file():
-                continue
-            try:
-                texte = fichier.read_bytes().decode("utf-8")
-            except UnicodeDecodeError:
-                continue
-            etat[relatif.as_posix()] = anonymiser(texte.replace("\r\n", "\n"))
+    for fichier in sorted(dossier.rglob("*")):  # rglob n'entre pas dans un lien vers un dossier
+        relatif = fichier.relative_to(dossier)
+        cache = any(partie.startswith(".") or partie == "__pycache__" for partie in relatif.parts)
+        if cache or fichier.is_symlink() or not fichier.is_file():
+            continue
+        try:
+            texte = fichier.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        etat[relatif.as_posix()] = anonymiser(texte.replace("\r\n", "\n"))
     return etat
 
 

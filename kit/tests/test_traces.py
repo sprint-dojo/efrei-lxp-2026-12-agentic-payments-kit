@@ -17,7 +17,7 @@ import pytest
 
 from kit import RACINE, traces
 
-from conftest import FAUSSE_CLE, VRAI_DOSSIER_PERSONNEL
+from conftest import FAUSSE_CLE, VRAI_DOSSIER_PERSONNEL, copier_kit
 
 # Les champs que toute trace porte, d'après SPEC § 7.1, recopiés ici : un
 # champ ajouté dans le code sans passer par la spec fait échouer test_champs_communs.
@@ -209,7 +209,7 @@ def test_etat_copie_une_fois(racine):
     (equipe / ".gitkeep").write_text("", encoding="utf-8")
     (equipe / "__pycache__").mkdir()
     (equipe / "__pycache__" / "acheteur.pyc").write_bytes(b"\x00\xff")
-    (equipe / "notes.md").write_text("Hors de l'état.\n", encoding="utf-8")
+    (equipe / "notes.md").write_text("Dans l'état, comme tout equipe/.\n", encoding="utf-8")
     etats = racine / "traces" / "etats"
 
     premiere = traces.enregistrer_etat(racine)
@@ -217,7 +217,7 @@ def test_etat_copie_une_fois(racine):
     copie = etats / premiere
     assert list(etats.iterdir()) == [copie]  # aucun dossier provisoire ne reste
     copies = sorted(f.relative_to(copie).as_posix() for f in copie.rglob("*") if f.is_file())
-    assert copies == ["acheteur.py", "reglages.toml", "vendeur.py"]
+    assert copies == ["acheteur.py", "notes.md", "reglages.toml", "vendeur.py"]
     assert traces.empreinte_etat(traces.lire_etat(copie)) == premiere
 
     # Une empreinte déjà copiée n'est jamais recopiée.
@@ -231,6 +231,25 @@ def test_etat_copie_une_fois(racine):
     seconde = lire_unique(racine)["etat"]
     assert seconde != premiere
     assert sorted(dossier.name for dossier in etats.iterdir()) == sorted([premiere, seconde])
+
+
+def test_etat_copie_tout_le_dossier_equipe(tmp_path, monkeypatch):
+    # Le dossier equipe/ livré, agent.py compris, et ce qu'une équipe y ajoute : tout part dans l'état (SPEC § 7.1).
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    racine = copier_kit(tmp_path / "depot")
+    equipe = racine / "equipe"
+    (equipe / "outils").mkdir()
+    (equipe / "outils" / "prix.py").write_text("PRIX = 2\n", encoding="utf-8")
+    (equipe / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff")  # pas du texte : laissé de côté
+    livres = sorted(f.name for f in (RACINE / "equipe").iterdir() if f.is_file())
+    assert "agent.py" in livres
+
+    copie = racine / "traces" / "etats" / traces.enregistrer_etat(racine)
+
+    copies = sorted(f.relative_to(copie).as_posix() for f in copie.rglob("*") if f.is_file())
+    assert copies == sorted([*livres, "outils/prix.py"])
+    assert (copie / "agent.py").read_text(encoding="utf-8") == traces.anonymiser(
+        (equipe / "agent.py").read_bytes().decode("utf-8").replace("\r\n", "\n"))
 
 
 def test_etat_d_un_equipe_vide(tmp_path, monkeypatch):

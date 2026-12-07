@@ -172,7 +172,7 @@ Ni la clé de ton portefeuille, ni la signature de l'autorisation, ni l'en-tête
 
 Ni la clé du modèle, ni l'invite, ni le texte que les outils rendent au modèle, ni aucune signature n'entrent dans une trace d'agent. `mission` et `reponse` sont du texte libre : le kit les nettoie comme le reste (voir plus bas), et la même limite vaut.
 
-**L'état de ton travail.** Une copie des fichiers de `equipe/` qui font ton travail (la liste est dans `SPEC.md`, § 7.1), dans `traces/etats/<empreinte>/`. L'empreinte résume le contenu de ces fichiers : tant qu'ils ne changent pas, rien n'est recopié. Chaque version de ton travail est ainsi gardée, que tu aies fait un commit ou non.
+**L'état de ton travail.** Une copie de tout le dossier `equipe/`, sous-dossiers compris, dans `traces/etats/<empreinte>/`. Sont laissés de côté les fichiers et dossiers dont le nom commence par un point, `__pycache__`, les liens, et ce qui n'est pas du texte, comme une image. L'empreinte résume le contenu de ces fichiers : tant qu'ils ne changent pas, rien n'est recopié. Chaque version de ton travail est ainsi gardée, que tu aies fait un commit ou non.
 
 **Rien qui porte un nom, aucun secret.** Aucune trace ne contient ton nom d'utilisateur, le nom de ta machine, l'auteur des commits, ni rien qui te reconnaisse d'une exécution à l'autre. Avant toute écriture, le kit remplace le chemin de ton dossier personnel par `~`, ton nom d'utilisateur par `<utilisateur>`, et tout ce qui a la forme d'une clé par `<clé>`.
 
