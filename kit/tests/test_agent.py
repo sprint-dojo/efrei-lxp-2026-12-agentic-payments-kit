@@ -341,6 +341,43 @@ def test_le_fournisseur_refuse_la_cle(copie, services, cle_enregistree, double):
     assert trace["statut"] == "erreur" and trace["erreur"].startswith("le fournisseur du modèle refuse la clé")
 
 
+def erreur_du_fournisseur(type_, message_, code=None):
+    """Le corps d'une erreur, dans la forme de la documentation du fournisseur."""
+    erreur = {"type": type_, "message": message_} | ({"details": {"error_code": code}} if code else {})
+    return {"type": "error", "error": erreur, "request_id": "req_double"}
+
+
+CAGNOTTE = ("ÉCHEC : le fournisseur du modèle refuse la requête : la cagnotte de ton équipe est épuisée ou plafonnée. "
+            "Écris une demande de rallonge dans JOURNAL.md, sous « Demandes de rallonge », et préviens l'animateur.")
+
+
+@pytest.mark.parametrize("statut, corps, attendu", [
+    # Le plafond de dépense fixé à l'espace de travail de la clé, ou à l'organisation.
+    (400, erreur_du_fournisseur("invalid_request_error", "You have reached your specified workspace API usage limits. "
+                                "You will regain access on 2027-01-01 at 00:00 UTC."), CAGNOTTE),
+    (400, erreur_du_fournisseur("invalid_request_error", "You have reached your specified API usage limits. "
+                                "You will regain access on 2027-01-01 at 00:00 UTC."), CAGNOTTE),
+    # Le plafond mensuel du palier de l'organisation.
+    (429, erreur_du_fournisseur("rate_limit_error", "You have reached your API usage limits: ...",
+                                "enforced_spend_limit_reached"), CAGNOTTE),
+    # Un problème de facturation.
+    (402, erreur_du_fournisseur("billing_error", "There is an issue with your billing."), CAGNOTTE),
+    # Un autre refus garde le message général.
+    (400, erreur_du_fournisseur("invalid_request_error", "messages: field required"),
+     "ÉCHEC : le fournisseur du modèle refuse la requête (400) : messages. Montre le message à l'animateur."),
+], ids=["espace-de-travail", "organisation", "palier", "facturation", "autre-refus"])
+def test_la_cagnotte_epuisee(copie, services, cle_enregistree, double, statut, corps, attendu):
+    le_double = double([lambda _corps, _: (statut, corps)])
+
+    code, sortie = lancer_kit_agent(copie, le_double, "agent", "Dis bonjour.")
+
+    assert code == 1, sortie
+    assert lignes(sortie)[-1] == attendu
+    assert "Traceback" not in sortie
+    (trace,) = lire_traces(copie, "agents")
+    assert trace["statut"] == "erreur" and trace["erreur"] == attendu.removeprefix("ÉCHEC : ")
+
+
 def test_le_modele_inconnu(copie, services, cle_enregistree, double):
     inconnu = {"type": "error", "error": {"type": "not_found_error", "message": "model: inexistant"}}
     le_double = double([lambda corps, _: (404, inconnu)])

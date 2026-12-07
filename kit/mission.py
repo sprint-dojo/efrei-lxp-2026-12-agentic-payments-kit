@@ -80,6 +80,32 @@ def services(reglage):
             raise Refus(f"{nom} ne tourne pas sur {url}, et l'agent en a besoin. Lance-le dans un autre terminal : {lancer}") from None
 
 
+# La cagnotte de l'équipe est le plafond de dépense de sa clé (SPEC § 8). Quand elle
+# est vide, le fournisseur refuse les requêtes ; d'après sa documentation (pages
+# « Claude API errors » et « Rate limits », lues le 8 décembre 2026), il répond :
+# - pour un plafond fixé à l'organisation ou à l'espace de travail de la clé : 400,
+#   invalid_request_error, avec un message qui commence par l'une de ces phrases ;
+PLAFOND_FIXE = ("You have reached your specified API usage limits",
+                "You have reached your specified workspace API usage limits")
+# - pour le plafond mensuel du palier de l'organisation : 429, rate_limit_error, avec ce
+#   code ; la bibliothèque connaît aussi le plafond d'un contrat ;
+PLAFOND_DU_PALIER = ("enforced_spend_limit_reached", "contract_spend_limit_reached")
+# - pour un problème de facturation ou de paiement : 402, billing_error.
+CAGNOTTE = ("le fournisseur du modèle refuse la requête : la cagnotte de ton équipe est épuisée ou plafonnée. "
+            "Écris une demande de rallonge dans JOURNAL.md, sous « Demandes de rallonge », et préviens l'animateur.")
+
+
+def cagnotte_vide(panne):
+    """Le fournisseur refuse-t-il la requête parce que la cagnotte de l'équipe est épuisée ou plafonnée ?"""
+    import anthropic
+
+    if isinstance(panne, anthropic.PaymentRequiredError):
+        return True
+    if isinstance(panne, anthropic.RateLimitError):
+        return panne.error_code in PLAFOND_DU_PALIER
+    return isinstance(panne, anthropic.BadRequestError) and (panne.api_message or "").startswith(PLAFOND_FIXE)
+
+
 def traduire(panne, reglage):
     """Une erreur de la bibliothèque du fournisseur, en une ou deux phrases."""
     import anthropic
@@ -89,6 +115,8 @@ def traduire(panne, reglage):
         return f"le modèle n'a pas répondu en {modele.DELAI_S} secondes. Relance ; {reseau_filtre}"
     if isinstance(panne, anthropic.APIConnectionError):
         return f"le fournisseur du modèle ne répond pas ({modele.ADRESSE}). Vérifie ta connexion ; {reseau_filtre}"
+    if cagnotte_vide(panne):  # avant RateLimitError, dont le plafond du palier est un cas
+        return CAGNOTTE
     if isinstance(panne, anthropic.AuthenticationError):
         return "le fournisseur du modèle refuse la clé enregistrée sur cette machine. Remplace-la : uv run kit cle"
     if isinstance(panne, anthropic.PermissionDeniedError):
