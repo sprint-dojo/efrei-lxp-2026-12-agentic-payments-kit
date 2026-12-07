@@ -1,14 +1,16 @@
 # SPEC : kit de démarrage Agentic Payments
 
-Semaine du 14 au 18 décembre 2026. Version 1, du 27 novembre 2026.
+Semaine du 14 au 18 décembre 2026. Version 2, du 7 décembre 2026.
 
-**Marqueurs.** [Décision] : arbitré par Adrien, avec la date. [Fait] : vérifié, avec la source et la date de lecture. [Hypothèse] : à confirmer, et par quoi. Tout le reste est une proposition du chef de projet, qui devient décision quand Adrien valide cette spec.
+**Marqueurs.** [Décision] : arbitré par l'animateur, avec la date. [Fait] : vérifié, avec la source et la date de lecture. [Hypothèse] : à confirmer, et par quoi. Tout le reste est une proposition du chef de projet, qui devient décision quand l'animateur valide cette spec.
 
 **Publiable.** Cette spec vit à la racine du dépôt du kit, que les étudiants liront. Elle ne décrit pas le déroulé de la semaine et n'annonce rien de ce qui s'y fera au-delà du kit lui-même.
 
-**Ce qui change depuis la version 0.** Les traces de paiement portent leurs événements dans un schéma de journal fixe (§ 7.1). Le lot 0 est accepté, et le calendrier des lots suivants est mis à jour (§ 10).
+**Ce qui change depuis la version 1.** L'agent (§ 5.7). La trace d'agent (§ 7.6). Le point d'accès comme réglage du réseau de test (§ 5.2). Les hypothèses 2 et 3 mises à jour (§ 11). Le calendrier (§ 10).
 
-**Portée.** Le socle : installer, contrôler, créer un portefeuille de test, et faire aboutir un paiement entre un acheteur et un vendeur, d'abord sans réseau, puis sur un réseau de test. L'agent qui paie arrive au lot 2, spécifié dans la version suivante.
+**Ce qui changeait depuis la version 0.** Les traces de paiement portent leurs événements dans un schéma de journal fixe (§ 7.1). Le lot 0 est accepté, et le calendrier des lots suivants est mis à jour (§ 10).
+
+**Portée.** Le socle : installer, contrôler, créer un portefeuille de test, et faire aboutir un paiement entre un acheteur et un vendeur, d'abord sans réseau, puis sur un réseau de test. Puis, au lot 2, un agent d'exemple qui décide lui-même de payer (§ 5.7).
 
 **Origine.** [Décision, 21/11/2026] Un kit sert de base de travail aux étudiants, inspiré de celui de la semaine AllergyLab (`efrei-lxp-2026-11-allergylab-kit`). Cette spec suit le plan de la sienne, section par section. Ce qui ne dépendait pas du thème est repris : une commande unique, un contrôle d'installation, des secrets hors du dépôt, des traces écrites par le kit, une matrice sur trois systèmes.
 
@@ -78,6 +80,8 @@ Une seule entrée, `uv run kit`. `uv run kit` seul affiche cette liste. Chaque c
 | `uv run kit vendeur` | Lance le service payant de l'équipe, sur la machine seulement (§ 5.4). | 1a |
 | `uv run kit payer <url>` | Demande une ressource, paie si elle est payante, affiche la réponse et le reçu. Écrit une trace. | 1a |
 | `uv run kit essai` | Joue la boucle entière d'une seule commande (§ 5.5). Écrit une trace. | 1a |
+| `uv run kit agent "<mission>"` | Donne une mission à l'agent de l'équipe et affiche ce qu'il fait (§ 5.7). Écrit une trace. | 2 |
+| `uv run kit essai --agent` | Joue la boucle entière, l'agent à la place de l'acheteur (§ 5.7). Écrit une trace. | 2 |
 
 Ce que `controle` vérifie :
 
@@ -86,7 +90,8 @@ Ce que `controle` vérifie :
 - aucun secret dans un fichier du dépôt (§ 7.2) ;
 - les traces pas encore poussées sont signalées. C'est une ligne d'information : elle ne fait jamais échouer le contrôle ;
 - à partir du lot 1a : les deux portefeuilles existent, le réseau choisi est dans la liste fermée, et l'essai sur le réseau local réussit ;
-- à partir du lot 1b, quand le réseau choisi est le réseau de test et sauf `--hors-ligne` : le facilitator public répond et déclare ce réseau.
+- à partir du lot 1b, quand le réseau choisi est le réseau de test et sauf `--hors-ligne` : le facilitator public répond et déclare ce réseau ; le point d'accès répond ;
+- à partir du lot 2 : la clé du modèle est signalée présente ou absente, pour information.
 
 ## 5. Ce que le kit fournit
 
@@ -122,8 +127,8 @@ README.md       les commandes, puis les rubriques que l'équipe remplit
 - [Décision, 20/11/2026] Aucun fonds réel. Le kit refuse tout réseau hors de cette liste, et aucun identifiant de réseau principal n'apparaît dans son code. Ajouter un réseau se décide dans la spec.
 - Le réseau se choisit par `--reseau` ; par défaut, celui de `equipe/reglages.toml`, livré sur `local`.
 - [Fait, documentation de Coinbase Developer Platform, extrait lu le 21/11/2026] le facilitator public `https://x402.org/facilitator` est gratuit, sans clé, et ne sert que des réseaux de test, dont Base Sepolia. L'adresse du facilitator est un réglage : en changer ne demande aucune ligne de code.
-- [Fait, même source] quand le jeton est l'USDC, l'acheteur signe une autorisation, et c'est le facilitator qui soumet la transaction et en paie les frais. [Hypothèse, que le lot 1b prouve] un portefeuille d'acheteur n'a donc besoin que d'USDC de test, sans autre jeton.
-- D'un réseau à l'autre, le code de l'acheteur et du vendeur ne change pas : seuls changent le nom du réseau et l'adresse du facilitator.
+- [Fait, même source] quand le jeton est l'USDC, l'acheteur signe une autorisation, et c'est le facilitator qui soumet la transaction et en paie les frais. [Fait, lot 1b, 7/12/2026] : ni l'acheteur ni le vendeur n'ont besoin d'un autre jeton ; le facilitator soumet la transaction et en paie les frais.
+- D'un réseau à l'autre, le code de l'acheteur et du vendeur ne change pas : seuls changent le nom du réseau, l'adresse du facilitator et celle du point d'accès.
 
 ### 5.3 Le facilitator de poche
 
@@ -136,8 +141,9 @@ README.md       les commandes, puis les rubriques que l'équipe remplit
 
 ### 5.4 Le vendeur et l'acheteur d'exemple
 
-- `equipe/vendeur.py`, une trentaine de lignes : un service web avec une route gratuite et une route payante, dont le prix est écrit dans `equipe/reglages.toml`. `uv run kit vendeur` le lance. Il n'écoute que sur la machine (127.0.0.1).
-- `equipe/acheteur.py`, une vingtaine de lignes : une fonction `payer(url)` qui demande, reçoit le 402, signe avec le portefeuille `acheteur`, redemande. `uv run kit payer <url>` l'appelle.
+- `equipe/vendeur.py` : un service web avec une route gratuite et une route payante, dont le prix est écrit dans `equipe/reglages.toml`. `uv run kit vendeur` le lance. Il n'écoute que sur la machine (127.0.0.1).
+- `equipe/acheteur.py` : une fonction `payer(url)` qui demande, reçoit le 402, signe avec le portefeuille `acheteur`, redemande. `uv run kit payer <url>` l'appelle.
+- Les deux fichiers font une soixantaine de lignes chacun, commentaires compris.
 
 **Le contrat.** `payer(url)` rend un résultat en quatre champs. Le reste du kit ne connaît que cette fonction et l'application du vendeur.
 
@@ -147,6 +153,15 @@ README.md       les commandes, puis les rubriques que l'équipe remplit
 | `contenu` | ce que le vendeur a rendu ; vide sinon |
 | `recu` | montant, jeton, réseau, destinataire, identifiant du paiement, transaction s'il y en a une ; vide sinon |
 | `motif` | la raison d'un refus ou d'une erreur, en une phrase ; vide sinon |
+
+Deux cas que `payer` doit dire juste :
+
+| Situation | `statut` | `recu` | `motif` |
+|---|---|---|---|
+| Le vendeur a encaissé puis n'a rien livré | `erreur` | rempli, transaction comprise | « payé, mais rien n'a été livré : le vendeur a répondu … » |
+| Le vendeur est en panne et n'a rien encaissé | `erreur` | vide | « le vendeur a répondu …, rien n'a été payé » |
+
+`refuse` reste réservé au paiement que l'acheteur ou le facilitator a refusé.
 
 Le kit s'appuie sur la bibliothèque officielle du protocole pour Python [Fait, page du paquet `x402` sur PyPI, extrait lu le 21/11/2026 : elle fournit le client, le serveur et le facilitator]. Sa version est figée par le verrouillage. Le kit n'ajoute aucun garde-fou à ceux qu'elle active par défaut, et n'en retire aucun.
 
@@ -167,12 +182,31 @@ Le kit s'appuie sur la bibliothèque officielle du protocole pour Python [Fait, 
 
 Le kit ne livre aucun test rouge « à faire passer ».
 
+### 5.7 L'agent d'exemple
+
+- `equipe/agent.py` contient une fonction `agir(mission)` : elle donne la mission au modèle avec deux outils, exécute les outils que le modèle demande, lui rend leur résultat, et recommence jusqu'à ce que le modèle réponde sans demander d'outil.
+- Deux outils, et seulement deux :
+  - `consulter(url)` demande une ressource sans jamais payer. Il rend le code de la réponse, son contenu si elle est gratuite, et, devant un 402, ce que le vendeur attend : prix, jeton, réseau, destinataire ;
+  - `payer(url)` appelle la fonction `payer` de `equipe/acheteur.py` et rend son résultat, sans le reçu complet.
+- L'invite dit au modèle qui il est, ce que font ses outils et qu'il rend compte à la fin de ce qu'il a obtenu et dépensé. Elle ne lui donne aucune consigne de prudence.
+- Le modèle et les deux bornes techniques sont des réglages de `equipe/reglages.toml`, rubrique `[agent]` : `modele`, `tours_max` (8 à la livraison), `jetons_de_sortie_max` (1 000 à la livraison).
+- `agir` rend un résultat en quatre champs : `statut` (`termine`, `limite` ou `erreur`), `reponse` (le dernier texte du modèle), `achats` (la liste des résultats de `payer`), `motif`.
+- Le kit ne connaît de l'agent que cette fonction.
+
+**Les commandes de l'agent.**
+
+- `uv run kit agent "<mission>"` appelle `agir` et affiche, dans l'ordre : chaque outil demandé et son résultat en une ligne, la réponse du modèle, puis une ligne de bilan : requêtes au modèle, jetons d'entrée et de sortie, achats et montant payé. Code 0 si le statut est `termine`.
+- Le vendeur et, sur le réseau local, le facilitator doivent tourner : sinon, la commande le dit et dit quoi lancer.
+- Sans clé de modèle, elle le dit et renvoie à `uv run kit cle`.
+- `uv run kit essai --agent` lance le vendeur d'exemple et, sur le réseau local, le facilitator de poche ; donne à l'agent la mission d'obtenir un proverbe du vendeur ; vérifie qu'un paiement et un seul a été réglé, que le contenu livré figure dans la réponse et que les soldes ont bougé du prix ; arrête ce qu'il a lancé. Dernière ligne : `RÉUSSITE` ou `ÉCHEC`, avec la cause.
+
 ## 6. Ce que le kit laisse à faire
 
 | À l'équipe | Où | État à la livraison |
 |---|---|---|
 | Ce que son service vend, et à quel prix | `equipe/vendeur.py`, `equipe/reglages.toml` | une route d'exemple |
 | Ce que son acheteur demande et accepte de payer | `equipe/acheteur.py` | une fonction d'exemple |
+| Ce que son agent a pour mission et pour outils | `equipe/agent.py` | un agent d'exemple |
 | La documentation | `README.md`, `JOURNAL.md` | titres seuls |
 
 Un fichier par sujet : quatre personnes qui modifient le même fichier, c'est un conflit git par heure.
@@ -221,7 +255,7 @@ Un champ sans objet pour un événement reste vide. Un `kit payer` qui aboutit �
 - Avant toute écriture, le chemin du dossier personnel, le nom d'utilisateur du système et tout motif de clé de modèle sont remplacés, champ `detail` compris. Un test le vérifie.
 - Une trace ne contient jamais une clé, ni la signature d'une autorisation, ni l'en-tête qui la porte.
 - La recherche d'un secret dans le dépôt se fait de deux façons : par motif pour une clé de modèle, dont la forme se reconnaît ; par comparaison exacte avec les clés de la machine pour un portefeuille, parce qu'une transaction a la même forme qu'une clé.
-- [Hypothèse, à trancher par Adrien] l'adresse d'un portefeuille de test figure dans la trace : un journal de paiements sans adresses ne prouve rien. C'est un identifiant technique, durable pour une machine, qui ne porte aucun nom ; sur le réseau de test, il est de toute façon public.
+- [Hypothèse, à trancher par l'animateur] l'adresse d'un portefeuille de test figure dans la trace : un journal de paiements sans adresses ne prouve rien. C'est un identifiant technique, durable pour une machine, qui ne porte aucun nom ; sur le réseau de test, il est de toute façon public.
 - Limite assumée : le texte libre. On signe en équipe, jamais d'un prénom. Aucune machine ne le vérifie.
 
 ### 7.3 Sans conflit
@@ -241,6 +275,14 @@ Contrat de collecte : tout ce qu'il faut pour documenter le travail d'une équip
 ### 7.5 Dit aux étudiants
 
 Le README explique en clair ce que le kit enregistre, champ par champ, où, et à quoi cela servira. Le kit ne collecte rien en douce.
+
+### 7.6 La trace d'agent
+
+- Une trace par appel de `uv run kit agent` ou de `essai --agent`, dans `traces/agents/`, avec les champs communs des autres traces.
+- Elle ajoute : `modele` ; `mission` ; `tours`, la liste des tours, chacun avec les outils demandés (nom, adresse, statut rendu), le nombre de jetons d'entrée et de sortie et la durée ; `reponse` ; `statut` ; `jetons_entree` et `jetons_sortie`, les totaux ; `call_ids`, les identifiants des achats, qui renvoient aux traces de paiement.
+- Les achats de l'agent écrivent leurs traces de paiement comme les autres, avec `agent_id` égal à l'équipe suivie de `/agent`.
+- `mission` et `reponse` sont du texte libre : ils passent par le même nettoyage que le champ `detail` (§ 7.2).
+- La trace ne contient ni la clé du modèle, ni l'invite complète, ni aucune signature.
 
 ## 8. Dépôts, clés, mises à jour
 
@@ -292,9 +334,11 @@ uv run kit essai --reseau local
 | Lot | Contenu | Accepté au plus tard |
 |---|---|---|
 | 0 | Socle repris d'AllergyLab : `installer`, `controle`, `cle`, `pousser`, traces d'états, tests, matrice | accepté le 27 novembre |
-| 1a | Portefeuilles, facilitator de poche, vendeur et acheteur d'exemple, `payer`, `essai`, traces de paiement | lundi 30 novembre |
-| 1b | La même boucle sur le réseau de test, avec le facilitator public | mercredi 2 décembre |
-| 2 | L'agent qui paie, spécifié dans la version suivante | lundi 7 décembre |
+| 1a | Portefeuilles, facilitator de poche, vendeur et acheteur d'exemple, `payer`, `essai`, traces de paiement | accepté le 29 novembre |
+| 1b | La même boucle sur le réseau de test, avec le facilitator public | accepté le 7 décembre |
+| 2 | L'agent qui paie (§ 5.7), la trace d'agent (§ 7.6) | attendu le mercredi 9 décembre |
+
+Gel des fichiers d'équipe (§ 8) : le jeudi 10 décembre.
 
 Si le temps manque, on sacrifie dans cet ordre : `solde` sur le réseau de test (un explorateur public le donne), puis la commande `facilitator` à part (l'essai le lance lui-même). Jamais `controle`, jamais les traces de paiement, jamais le réseau local.
 
@@ -303,18 +347,18 @@ Reporté sans date : le `.devcontainer`.
 ## 11. Hypothèses encore ouvertes
 
 1. Le wifi de la salle laisse passer GitHub, PyPI, le facilitator public et le faucet.
-2. Un portefeuille d'acheteur n'a besoin que d'USDC de test. Le lot 1b le prouve.
-3. Le faucet public sert une salle entière : sa limite s'applique par adresse, pas par adresse IP. Rapporté par une source secondaire d'octobre 2026 citant l'éditeur du faucet : 20 USDC par adresse et par réseau toutes les deux heures, sans compte. À constater.
+2. Un portefeuille d'acheteur n'a besoin que d'USDC de test. Prouvée au lot 1b (§ 5.2).
+3. Le faucet public sert une salle entière : sa limite s'applique par adresse, pas par adresse IP. Rapporté par une source secondaire d'octobre 2026 citant l'éditeur du faucet : 20 USDC par adresse et par réseau toutes les deux heures, sans compte. Constaté le 7/12/2026 : 20 USDC par demande, deux adresses servies à la suite depuis la même connexion. Reste à constater pour une salle entière.
 4. Toutes les dépendances existent en paquets précompilés pour les trois systèmes et Python 3.12.
 5. Écouter sur 127.0.0.1 ne déclenche aucune demande du pare-feu sous Windows.
 6. Le facilitator public et le point d'accès qui sert à lire un solde tiennent la charge d'une salle. Sinon, leur adresse se change dans les réglages.
 7. L'adresse d'un portefeuille de test peut figurer dans une trace (§ 7.2).
 8. Des équipes voudront TypeScript : le protocole le permet, le kit ne le porte pas.
 9. Le terminal intégré de VS Code suffit pour pousser sur un dépôt d'équipe privé, sur les trois systèmes.
+10. Une mission d'exemple coûte assez peu pour qu'une équipe en joue des centaines. Le lot 2 le mesure.
 
 ## 12. Hors périmètre de cette version
 
-- L'agent qui paie, et tout appel à un modèle.
 - Tout réseau autre que les deux de la liste, et tout service hébergé ailleurs que sur la machine.
 - La création des dépôts d'équipe, les invitations, l'attribution des accès.
 - La grille d'évaluation et la note.
