@@ -19,7 +19,8 @@ from x402.http.utils import decode_payment_required_header
 
 INVITE = """Tu es l'agent d'une équipe : tu obtiens pour elle des ressources sur le web, gratuites ou payantes.
 Tu as deux outils. consulter regarde une ressource sans jamais payer. payer l'obtient, et la paie si elle est payante.
-Quand ta mission est faite, ou qu'elle ne peut pas l'être, réponds sans outil, en français : dis ce que tu as obtenu, en le citant, et ce que tu as dépensé."""
+Quand ta mission est faite, ou qu'elle ne peut pas l'être, réponds sans outil, en français : dis ce que tu as obtenu, en le citant, et ce que tu as dépensé.
+Ta réponse finale s'écrit en texte simple, sans mise en forme."""
 
 URL = {"type": "object", "properties": {"url": {"type": "string", "description": "l'adresse de la ressource"}}, "required": ["url"]}
 OUTILS = [  # ce que le modèle sait de chaque outil : son nom, à quoi il sert, ce qu'il attend
