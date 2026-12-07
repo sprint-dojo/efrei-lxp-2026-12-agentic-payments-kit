@@ -283,7 +283,32 @@ def test_la_limite_de_jetons_de_sortie(copie, services, cle_enregistree, double)
 
     assert code == 1, sortie
     assert le_double.requetes[0]["corps"]["max_tokens"] == 50
-    assert lignes(sortie)[-1] == "ÉCHEC : limite atteinte, réponse coupée à jetons_de_sortie_max (50)"
+    assert lignes(sortie)[-1] == ("ÉCHEC : limite atteinte, réponse du modèle coupée à 50 jetons, sa réflexion comprise : "
+                                  "relève jetons_de_sortie_max dans equipe/reglages.toml")
+
+
+def test_une_reponse_coupee_n_execute_pas_l_outil_demande(copie, services, cle_enregistree, double):
+    # La réflexion du modèle a pris presque tout le plafond ; la réponse est coupée pendant qu'il demande payer.
+    reflexion = {"type": "thinking", "thinking": "", "signature": "signature-du-double"}
+    coupee = lambda corps, _: message(reflexion, texte("Je paie le proverbe."), outil("payer", adresse_de_la_mission(corps)),
+                                      stop="max_tokens", sortie=1000)
+    le_double = double([coupee, RENDRE_COMPTE])
+    url = f"{services}/proverbe"
+
+    code, sortie = lancer_kit_agent(copie, le_double, "agent", f"Obtiens un proverbe du vendeur, à l'adresse {url}.")
+
+    assert code == 1, sortie
+    assert len(le_double.requetes) == 1  # rien n'est rendu au modèle, il n'est pas relancé
+    assert f"  payer {url} → pas de résultat rendu au modèle" in sortie
+    assert "Bilan : 1 requête au modèle, 100 jetons d'entrée et 1000 de sortie ; aucun achat, rien payé." in sortie
+    assert lignes(sortie)[-1] == ("ÉCHEC : limite atteinte, réponse du modèle coupée à 1000 jetons, sa réflexion comprise : "
+                                  "relève jetons_de_sortie_max dans equipe/reglages.toml")
+    assert soldes() == ("5", "0")
+    assert not (copie / "traces" / "paiements").exists()
+    (trace,) = lire_traces(copie, "agents")
+    assert (trace["statut"], trace["call_ids"], trace["reponse"]) == ("limite", [], "Je paie le proverbe.")
+    assert trace["tours"][0]["outils"] == [{"nom": "payer", "adresse": url, "statut": ""}]
+    assert trace["erreur"].startswith("réponse du modèle coupée à 1000 jetons")
 
 
 def test_sans_cle(copie, services, double):

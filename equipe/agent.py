@@ -38,8 +38,9 @@ def agir(mission):
         reponse = client.messages.create(model=reglage.modele, max_tokens=reglage.jetons_de_sortie_max,
                                          system=INVITE, tools=OUTILS, messages=messages)
         texte = "".join(bloc.text for bloc in reponse.content if bloc.type == "text") or texte
-        if reponse.stop_reason == "max_tokens":
-            return resultat("limite", texte, achats, f"réponse coupée à jetons_de_sortie_max ({reglage.jetons_de_sortie_max})")
+        if reponse.stop_reason == "max_tokens":  # coupée : un outil demandé à moitié ne s'exécute pas
+            return resultat("limite", texte, achats, f"réponse du modèle coupée à {reglage.jetons_de_sortie_max} jetons, "
+                            "sa réflexion comprise : relève jetons_de_sortie_max dans equipe/reglages.toml")
         if reponse.stop_reason != "tool_use":
             return resultat("termine", texte, achats)  # le modèle répond sans rien demander : la mission est finie
         if tour == reglage.tours_max:
