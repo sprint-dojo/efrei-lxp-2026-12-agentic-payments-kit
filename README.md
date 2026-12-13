@@ -35,6 +35,18 @@ Les tests du kit se lancent par `uv run pytest`. Ils ne touchent ni au réseau n
 
 Pas de git sur ta machine ? Télécharge l'archive ZIP du dépôt : le kit tourne aussi depuis un dossier qui n'est pas un dépôt git.
 
+## Le dépôt de ton équipe
+
+Quand les équipes sont formées, chacune a son dépôt privé, dans la même organisation que ce dépôt-ci : `efrei-lxp-2026-12-agentic-payments-equipe-N`, où N est le numéro de ton équipe. Accepte l'invitation, clone ce dépôt à côté du premier, puis, depuis son dossier :
+
+```
+uv run kit installer
+uv run kit portefeuille doter acheteur 5 --reseau local
+uv run kit controle
+```
+
+La ligne « équipe » du contrôle dit alors `equipe-N`. Tes portefeuilles et la clé du modèle suivent, puisqu'ils sont rangés dans ton dossier personnel. Le registre du réseau local, lui, est propre à chaque dossier, dans `local/` : d'où la nouvelle dotation de l'acheteur. Désormais, tu travailles dans ce dépôt-là.
+
 ## Ton portefeuille de test
 
 Un portefeuille, c'est une clé privée et l'adresse qui en découle. La clé signe les autorisations de paiement : qui l'a peut dépenser ce que le portefeuille contient. L'adresse, elle, est publique : elle se donne à qui doit te payer, se colle dans un message, s'écrit dans un fichier. Elle commence par `0x`, suivie de quarante chiffres et lettres de `a` à `f`.
@@ -84,7 +96,7 @@ uv run kit cle
 uv run kit essai --agent
 ```
 
-`cle` enregistre la clé du modèle de ton équipe ; `uv run kit controle` dit ensuite si elle est présente. `essai --agent` lance le vendeur et, sur le réseau local, le facilitator de poche ; il donne à l'agent la mission d'obtenir un proverbe du vendeur, puis vérifie qu'un paiement et un seul a été réglé et que le proverbe livré figure dans la réponse de l'agent. Il finit par `RÉUSSITE` ou par `ÉCHEC` et sa cause. Il marche aussi avec `--reseau base-sepolia`.
+La clé du modèle est celle de ton équipe : l'animateur la remet à l'équipe, dans son salon privé. `cle` l'enregistre sur ta machine ; `uv run kit controle` dit ensuite si elle est présente. `essai --agent` lance le vendeur et, sur le réseau local, le facilitator de poche ; il donne à l'agent la mission d'obtenir un proverbe du vendeur, puis vérifie qu'un paiement et un seul a été réglé et que le proverbe livré figure dans la réponse de l'agent. Il finit par `RÉUSSITE` ou par `ÉCHEC` et sa cause. Il marche aussi avec `--reseau base-sepolia`.
 
 Pour confier à l'agent une mission de ton choix, lance `uv run kit facilitator` et `uv run kit vendeur`, chacun dans son terminal, puis, dans un troisième :
 
@@ -110,7 +122,7 @@ Bilan : 2 requêtes au modèle, 1836 jetons d'entrée et 251 de sortie ; aucun a
 
 **Où se règle le modèle.** Dans `equipe/reglages.toml`, rubrique `[agent]` : `modele`, le modèle de langage, `claude-haiku-5-5` à la livraison, le moins cher du fournisseur qui sache appeler des outils ; `tours_max`, 8 ; `jetons_de_sortie_max`, 1 000. Un modèle plus grand coûte plus cher par jeton. Un nom que le fournisseur ne connaît pas, la commande le dit.
 
-**Pourquoi la clé ne quitte jamais ton dossier personnel.** Qui a la clé du modèle fait des requêtes que ton équipe paie. Elle se range dans `.agentic-payments/cle`, hors du dépôt : aucun commit, aucun `git push` ne peut l'emporter, et des robots lisent les dépôts publics pour y chercher justement des clés. Le kit la lit par `kit/cle.py` et ne la met que dans l'en-tête des requêtes au fournisseur, à l'adresse écrite en dur dans `kit/modele.py`. Il ne la met dans aucune variable d'environnement, qu'hériterait tout programme lancé du même terminal, ni dans une trace, ni dans une sortie. Ne la colle donc nulle part ailleurs : ni dans un fichier du dépôt, ni dans le code de `equipe/agent.py`, ni dans un message.
+**Pourquoi la clé ne quitte jamais ton dossier personnel.** Qui a la clé du modèle fait des requêtes que ton équipe paie. Elle se range dans `.agentic-payments/cle`, hors du dépôt : aucun commit, aucun `git push` ne peut l'emporter, et des robots lisent les dépôts publics pour y chercher justement des clés. Le kit la lit par `kit/cle.py` et ne la met que dans l'en-tête des requêtes au fournisseur, à l'adresse écrite en dur dans `kit/modele.py`. Il ne la met dans aucune variable d'environnement, qu'hériterait tout programme lancé du même terminal, ni dans une trace, ni dans une sortie. Ne la colle donc nulle part ailleurs : ni dans un fichier du dépôt, ni dans le code de `equipe/agent.py`, ni dans un autre message.
 
 ## La cagnotte de ton équipe
 
@@ -197,6 +209,8 @@ Une limite : le texte libre. Ce que tu écris dans ton code est recopié tel que
 ## Ensuite
 
 Les correctifs et les nouveautés du kit arrivent dans `kit/`, par un simple `git pull`. Ils ne touchent ni à `equipe/`, ni à `equipe.toml`, ni à ce fichier, ni à `JOURNAL.md` : ceux-là sont à ton équipe. En retour, ne modifie pas `kit/`.
+
+D'autres dossiers arrivent aussi pendant la semaine, à côté de `kit/` : l'animateur les pousse dans le dépôt de chaque équipe, et tu les reçois par le même `git pull`. Le README de chacun dit quoi en faire.
 
 ## À vous
 
