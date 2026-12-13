@@ -151,8 +151,13 @@ def faire_acheter_l_agent(url, racine, detail, dire):
         dire(None, "réponse de l'agent : " + mission.une_ligne(reponse or "(aucun texte)", 400), None)
         dire(None, mission.ligne_de_bilan(bilan).replace("Bilan", "bilan", 1), None)
     if resultat["statut"] != "termine":
-        raise Echec(f"l'agent n'a pas fini sa mission : {bilan.taire(resultat['motif'])}",
-                    "relance avec --detail pour en savoir plus." if resultat["statut"] == "erreur" else LIRE_L_AGENT)
+        if resultat["motif"] == mission.CAGNOTTE:
+            que_faire = None  # le message de la cagnotte dit déjà quoi faire
+        elif resultat["statut"] == "erreur":
+            que_faire = "relance avec --detail pour en savoir plus."
+        else:
+            que_faire = LIRE_L_AGENT
+        raise Echec(f"l'agent n'a pas fini sa mission : {bilan.taire(resultat['motif'])}", que_faire)
     payes = bilan.payes()
     if len(payes) > 1:
         raise Echec(f"l'agent a fait régler {len(payes)} paiements, au lieu d'un seul.", LIRE_L_AGENT)

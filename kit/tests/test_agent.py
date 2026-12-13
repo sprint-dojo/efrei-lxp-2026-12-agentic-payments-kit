@@ -529,6 +529,16 @@ def test_essai_agent_solde_insuffisant(copie, cle_enregistree, double):
     assert lignes(sortie)[-1] == "ÉCHEC : solde insuffisant (invalid_exact_evm_insufficient_balance)"
 
 
+def test_essai_agent_cagnotte_epuisee(copie, portefeuilles_dotes, cle_enregistree, double):
+    # Le message de la cagnotte dit déjà quoi faire : aucune invitation à relancer avec --detail.
+    epuisee = erreur_du_fournisseur("billing_error", "There is an issue with your billing.")
+    code, sortie = lancer_kit_agent(copie, double([lambda _corps, _: (402, epuisee)]), "essai", "--agent")
+    assert code == 1
+    assert lignes(sortie)[-1] == CAGNOTTE.replace("ÉCHEC : ", "ÉCHEC : l'agent n'a pas fini sa mission : ", 1)
+    assert "--detail" not in sortie and "Que faire" not in sortie
+    assert "Traceback" not in sortie
+
+
 def test_essai_agent_sans_cle(copie, portefeuilles_dotes, double):
     le_double = double(ACHAT)
     code, sortie = lancer_kit_agent(copie, le_double, "essai", "--agent")
