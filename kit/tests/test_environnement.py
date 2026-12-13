@@ -19,10 +19,10 @@ from conftest import copier_kit, lancer_kit
 HORS_DU_DEPOT = {".git", ".venv", "__pycache__", ".pytest_cache"}
 
 
-def fichiers_publies():
+def fichiers_publies(racine=RACINE):
     """Les fichiers du dépôt, hors de ce que git ignore d'office et des caches."""
-    for fichier in RACINE.rglob("*"):
-        if HORS_DU_DEPOT & set(fichier.relative_to(RACINE).parts) or not fichier.is_file():
+    for fichier in racine.rglob("*"):
+        if HORS_DU_DEPOT & set(fichier.relative_to(racine).parts) or not fichier.is_file():
             continue
         yield fichier
 
@@ -236,10 +236,18 @@ def test_aucune_adresse_electronique():
         assert not adresse.search(texte), fichier
 
 
-def test_aucun_identifiant_de_reseau_principal():
-    # Règle 5 : réseaux de test seulement. Les identifiants interdits sont
-    # écrits par morceaux, pour que ce fichier ne les contienne pas lui-même.
-    # Ceux de Base et d'Ethereum, au format CAIP-2, et le nom court de Base.
+# Le dossier juge/dossier/ contient une pièce de fiction, qui cite un réseau principal.
+DOSSIER_DE_FICTION = "juge/dossier/"
+
+
+def citations_de_reseau_principal(racine=RACINE):
+    """Règle 5 : ce que les fichiers sous racine citent d'un réseau principal, en [(chemin, citation)].
+
+    Les fichiers rangés sous juge/dossier/ sont laissés de côté, et eux seuls.
+    """
+    # Les identifiants interdits sont écrits par morceaux, pour que ce fichier
+    # ne les contienne pas lui-même. Ceux de Base et d'Ethereum, au format
+    # CAIP-2, et le nom court de Base.
     interdits = re.compile(
         r"\beip155:(?:8453|1)\b|[\"']base[\"']|\bbase-main" + "net\\b|\\bethereum-main" + "net\\b",
         flags=re.IGNORECASE,
@@ -253,15 +261,41 @@ def test_aucun_identifiant_de_reseau_principal():
 
     jetons_d_ailleurs = {jeton["asset"].lower() for chaine, jetons in DEFAULT_ASSETS.items()
                          if chaine.split(":")[1] not in permis for jeton in jetons}
-    for fichier in fichiers_publies():
+    citations = []
+    for fichier in fichiers_publies(racine):
+        nom = fichier.relative_to(racine).as_posix()
         if fichier.name == "uv.lock":
             continue  # des empreintes de paquets, aucun réglage de réseau
+        if nom.startswith(DOSSIER_DE_FICTION):
+            continue
         texte = fichier.read_bytes().decode("utf-8", errors="ignore")
-        nom = fichier.relative_to(RACINE)
-        trouve = interdits.search(texte)
-        assert not trouve, f"{nom} : {trouve.group() if trouve else ''}"
-        assert set(identifiant.findall(texte)) <= permis, f"{nom} : {set(identifiant.findall(texte)) - permis}"
-        assert not {j for j in jetons_d_ailleurs if j in texte.lower()}, nom
+        citations += [(nom, trouve.group()) for trouve in interdits.finditer(texte)]
+        citations += [(nom, f"eip155:{chaine}") for chaine in sorted(set(identifiant.findall(texte)) - permis)]
+        citations += [(nom, jeton) for jeton in sorted(jetons_d_ailleurs) if jeton in texte.lower()]
+    return citations
+
+
+def test_aucun_identifiant_de_reseau_principal():
+    assert citations_de_reseau_principal() == []
+
+
+def test_seul_juge_dossier_echappe_a_la_regle_5(tmp_path):
+    # Le même identifiant de réseau principal, rangé partout : il n'est permis
+    # que sous juge/dossier/, sous-dossiers compris.
+    cite = "Réglé sur eip155:" + "8453.\n"
+    permis = ["juge/dossier/piece.md", "juge/dossier/annexes/releve.json"]
+    refuses = [
+        "juge/piece.md", "juge/dossier.md", "juge/dossiers/piece.md", "juge/autre/dossier/piece.md",
+        "dossier/piece.md", "autre/juge/dossier/piece.md", "kit/piece.md", "equipe/piece.md", "README.md",
+    ]
+    for nom in permis + refuses:
+        (tmp_path / nom).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / nom).write_text(cite, encoding="utf-8")
+
+    citations = citations_de_reseau_principal(tmp_path)
+
+    assert {nom for nom, _ in citations} == set(refuses)
+    assert {citation for _, citation in citations} == {"eip155:" + "8453"}
 
 
 def test_garde_reseau():
