@@ -32,6 +32,11 @@ env:
 
 jobs:
   systeme:
+    # Les dépôts d'équipe sont créés à partir de ce dépôt et emportent ce
+    # fichier : la matrice y partirait à chaque push, sur trois systèmes. Elle
+    # prouve le kit, pas le travail d'une équipe : elle ne tourne donc pas dans
+    # un dépôt dont le nom contient « -equipe- ». Ici, elle tourne.
+    if: ${{ !contains(github.repository, '-equipe-') }}
     name: ${{ matrix.systeme }}
     runs-on: ${{ matrix.systeme }}
     timeout-minutes: 20
