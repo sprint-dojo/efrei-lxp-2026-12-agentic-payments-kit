@@ -252,6 +252,25 @@ def test_etat_copie_tout_le_dossier_equipe(tmp_path, monkeypatch):
         (equipe / "agent.py").read_bytes().decode("utf-8").replace("\r\n", "\n"))
 
 
+def test_etat_sans_node_modules(racine):
+    # Les paquets JavaScript installés ne sont pas le travail de l'équipe : où
+    # qu'ils soient dans equipe/, ils restent hors de l'état et de son empreinte.
+    equipe = racine / "equipe"
+    (equipe / "interface").mkdir()
+    (equipe / "interface" / "app.js").write_text("export const prix = 1;\n", encoding="utf-8")
+    sans = traces.empreinte_etat(traces.lire_etat(equipe))
+    for paquet in (equipe / "node_modules" / "paquet", equipe / "interface" / "node_modules" / "autre"):
+        paquet.mkdir(parents=True)
+        (paquet / "index.js").write_text("module.exports = {};\n", encoding="utf-8")
+        (paquet / "package.json").write_text('{"name": "paquet"}\n', encoding="utf-8")
+
+    copie = racine / "traces" / "etats" / traces.enregistrer_etat(racine)
+
+    assert copie.name == sans
+    copies = sorted(f.relative_to(copie).as_posix() for f in copie.rglob("*") if f.is_file())
+    assert copies == ["interface/app.js", "reglages.toml", "vendeur.py"]
+
+
 def test_etat_d_un_equipe_vide(tmp_path, monkeypatch):
     # Le dépôt livré : equipe/ ne contient que .gitkeep. L'état existe, vide.
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))

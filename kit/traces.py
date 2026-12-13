@@ -167,14 +167,15 @@ def lire_etat(dossier):
 
     dossier est equipe/, ou une copie d'état. Tout le dossier fait l'état du
     travail de l'équipe, sous-dossiers compris (SPEC § 7.1). Sont laissés de
-    côté : les fichiers cachés, __pycache__, les liens, ce qui n'est pas du
-    texte UTF-8. Les fins de ligne sont ramenées à \\n : un même travail a la
-    même empreinte sous Windows, macOS et Linux.
+    côté : les fichiers cachés, __pycache__, node_modules (les paquets
+    JavaScript installés, pas le travail de l'équipe), les liens, ce qui n'est
+    pas du texte UTF-8. Les fins de ligne sont ramenées à \\n : un même
+    travail a la même empreinte sous Windows, macOS et Linux.
     """
     etat = {}
     for fichier in sorted(dossier.rglob("*")):  # rglob n'entre pas dans un lien vers un dossier
         relatif = fichier.relative_to(dossier)
-        cache = any(partie.startswith(".") or partie == "__pycache__" for partie in relatif.parts)
+        cache = any(partie.startswith(".") or partie in ("__pycache__", "node_modules") for partie in relatif.parts)
         if cache or fichier.is_symlink() or not fichier.is_file():
             continue
         try:
