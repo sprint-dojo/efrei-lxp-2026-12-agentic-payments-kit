@@ -21,7 +21,7 @@ from x402.mechanisms.evm import EthAccountSigner
 from kit import RACINE, achat, chargeur, cli, essai, facilitator, journal, portefeuilles, registre, reglages, serveurs
 from kit.reseaux import LOCAL
 
-from conftest import copier_kit, lancer_kit
+from conftest import code_equipe, copier_kit, lancer_kit
 
 # Les champs d'un événement, recopiés de SPEC § 7.1 : un champ ajouté dans le
 # code sans passer par la spec fait échouer test_schema_des_evenements.
@@ -72,16 +72,18 @@ def test_essai_de_bout_en_bout(copie, portefeuilles_dotes):
     assert lignes(sortie)[-1] == "RÉUSSITE"
     assert soldes() == ("4.99", "0.01")
 
-    # Une trace de plus, valide : trois événements, au schéma de la spec.
+    # Une trace de plus, valide : trois événements, au schéma de la spec. Elle
+    # porte le code de equipe.toml, celui du dépôt où le test tourne.
+    equipe = code_equipe(copie)
     (trace,) = traces_de_paiement(copie)
-    assert trace["format"] == 1 and trace["equipe"] == "accueil" and trace["erreur"] is None
+    assert trace["format"] == 1 and trace["equipe"] == equipe and trace["erreur"] is None
     demande, paiement, livraison = trace["evenements"]
     assert [e["event"] for e in trace["evenements"]] == ["request", "payment", "delivery"]
     for evenement in trace["evenements"]:
         assert tuple(evenement) == CHAMPS_DE_LA_SPEC
         assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", evenement["ts"])
         assert re.fullmatch(r"[0-9a-f]{16}", evenement["call_id"]) and evenement["call_id"] == demande["call_id"]
-        assert evenement["agent_id"] == "accueil/acheteur"
+        assert evenement["agent_id"] == f"{equipe}/acheteur"
         assert (evenement["payer"], evenement["payee"]) == (acheteur, vendeur)
         assert evenement["resource"].endswith("/proverbe") and evenement["resource"].startswith("http://127.0.0.1:")
         assert (evenement["scheme"], evenement["network"], evenement["asset"], evenement["amount"]) == \
@@ -93,6 +95,29 @@ def test_essai_de_bout_en_bout(copie, portefeuilles_dotes):
     assert (livraison["http_status"], livraison["delivery"]) == (200, "delivered")
     assert re.fullmatch(r"[0-9a-f]{64}", livraison["response_sha256"])
     assert demande["response_sha256"] == paiement["response_sha256"] == "" and livraison["payment_status"] == ""
+
+
+# Le dépôt d'une équipe est une copie de celui du kit, où equipe.toml porte
+# « equipe-N » au lieu de « accueil ». Trois choses suivent ce code : la ligne
+# équipe du contrôle, le champ equipe des traces, l'agent_id des événements.
+# Ce test les joue avec les deux sortes de codes, quel que soit celui du dépôt
+# où il tourne, dans une copie du kit : le vrai equipe.toml ne bouge pas.
+@pytest.mark.parametrize("equipe", ["accueil", "equipe-3"])
+def test_le_code_d_equipe_vient_de_equipe_toml(copie, portefeuilles_dotes, equipe):
+    vrai = (RACINE / "equipe.toml").read_bytes()
+    (copie / "equipe.toml").write_text(f'equipe = "{equipe}"\n', encoding="utf-8")
+
+    code, sortie = lancer_kit(copie, "controle", "--hors-ligne")
+    assert code == 0, sortie
+    assert f"  OK     équipe : {equipe}" in sortie.splitlines(), sortie
+
+    code, sortie = lancer_kit(copie, "essai", "--reseau", "local")
+    assert code == 0, sortie
+    (trace,) = traces_de_paiement(copie)
+    assert trace["equipe"] == equipe
+    assert {evenement["agent_id"] for evenement in trace["evenements"]} == {f"{equipe}/acheteur"}
+
+    assert (RACINE / "equipe.toml").read_bytes() == vrai
 
 
 def test_essai_ne_laisse_rien_derriere(copie, portefeuilles_dotes, monkeypatch):

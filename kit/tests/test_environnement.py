@@ -13,7 +13,7 @@ import pytest
 
 from kit import RACINE, reseaux
 
-from conftest import copier_kit, lancer_kit
+from conftest import code_equipe, copier_kit, lancer_kit
 
 # Ce qui n'est pas publié avec le dépôt : on ne le parcourt pas.
 HORS_DU_DEPOT = {".git", ".venv", "__pycache__", ".pytest_cache"}
@@ -54,11 +54,14 @@ def test_fins_de_ligne(tmp_path, portefeuilles_dotes):
     regles = (RACINE / ".gitattributes").read_text(encoding="utf-8").splitlines()
     assert "* text=auto eol=lf" in regles
     dossier = copier_kit(tmp_path / "crlf")
+    attendu = code_equipe(dossier)
     equipe = dossier / "equipe.toml"
     equipe.write_bytes(equipe.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     code, sortie = lancer_kit(dossier, "controle", "--hors-ligne")
     assert code == 0, sortie
-    assert "équipe : accueil" in sortie
+    # La ligne entière : le code lu en CRLF est exactement celui du fichier, sans
+    # rien de plus (« equipe-1 » n'est pas « equipe-19 »).
+    assert f"  OK     équipe : {attendu}" in sortie.splitlines(), sortie
 
 
 def test_dossier_sans_git(tmp_path, portefeuilles_dotes):

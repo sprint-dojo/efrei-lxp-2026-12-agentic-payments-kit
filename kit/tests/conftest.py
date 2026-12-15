@@ -13,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,17 @@ def copier_kit(destination):
     shutil.copytree(RACINE / "equipe", destination / "equipe", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy2(RACINE / "equipe.toml", destination / "equipe.toml")
     return destination
+
+
+def code_equipe(racine=RACINE):
+    """Le code que porte equipe.toml sous racine, lu sans passer par le kit.
+
+    « accueil » dans le dépôt du kit, « equipe-N » dans le dépôt d'une équipe,
+    qui en est une copie. Un test compare ce que le kit affiche ou trace à ce
+    code, jamais à « accueil » écrit en dur : il passe ainsi dans les deux
+    sortes de dépôts, et personne n'a à remettre « accueil » pour le faire passer.
+    """
+    return tomllib.loads((racine / "equipe.toml").read_text(encoding="utf-8"))["equipe"]
 
 
 def lancer_kit(dossier, *arguments, env=None):

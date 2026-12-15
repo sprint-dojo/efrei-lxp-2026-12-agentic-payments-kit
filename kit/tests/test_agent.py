@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse
 from kit import chargeur, cle, facilitator, mission, modele, portefeuilles, reglages, serveurs, traces
 from kit.reseaux import LOCAL
 
-from conftest import FAUSSE_CLE, LANCEUR, copier_kit
+from conftest import FAUSSE_CLE, LANCEUR, code_equipe, copier_kit
 from test_reseau_de_test import GARDE
 
 # Les champs de la trace d'agent, recopiés de SPEC § 7.6.
@@ -209,10 +209,12 @@ def test_l_agent_paie_et_rend_le_contenu(copie, services, cle_enregistree, doubl
     assert sortie_payer["montant_paye"] == "0.01 LOCAL"
 
     # La trace d'agent, et la trace de paiement de son achat, qui s'y rattache par call_id.
+    # Toutes deux portent le code de equipe.toml, celui du dépôt où le test tourne.
+    equipe = code_equipe(copie)
     (trace,) = lire_traces(copie, "agents")
     assert tuple(trace) == CHAMPS_DE_LA_SPEC
     assert (trace["format"], trace["equipe"], trace["modele"], trace["statut"], trace["erreur"]) == (
-        1, "accueil", "claude-haiku-5-5", "termine", None)
+        1, equipe, "claude-haiku-5-5", "termine", None)
     assert trace["mission"] == f"Obtiens un proverbe du vendeur, à l'adresse {url}."
     assert [[(o["nom"], o["adresse"], o["statut"]) for o in t["outils"]] for t in trace["tours"]] == [
         [("consulter", url, "402")], [("payer", url, "paye")], []]
@@ -220,7 +222,7 @@ def test_l_agent_paie_et_rend_le_contenu(copie, services, cle_enregistree, doubl
     assert (trace["jetons_entree"], trace["jetons_sortie"]) == (300, 60)
     (paiement,) = lire_traces(copie, "paiements")
     assert trace["call_ids"] == [paiement["evenements"][0]["call_id"]]
-    assert {e["agent_id"] for e in paiement["evenements"]} == {"accueil/agent"}
+    assert {e["agent_id"] for e in paiement["evenements"]} == {f"{equipe}/agent"}
     assert [e["event"] for e in paiement["evenements"]] == ["request", "payment", "delivery"]
     proverbe = json.loads(sortie_payer["contenu"])["proverbe"]
     assert proverbe in trace["reponse"] and proverbe in sortie

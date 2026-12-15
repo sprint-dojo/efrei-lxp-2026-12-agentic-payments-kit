@@ -4,7 +4,7 @@ import pytest
 
 from kit import cli, controle
 
-from conftest import copier_kit, lancer_kit
+from conftest import code_equipe, copier_kit, lancer_kit
 
 
 @pytest.fixture
@@ -20,8 +20,10 @@ def test_controle_hors_ligne_reussit(portefeuilles_dotes, capsys):
     assert cli.main(["controle", "--hors-ligne"]) == 0
     sortie = capsys.readouterr().out
     assert derniere_ligne(sortie) == "RÉUSSITE"
+    # Le code de ce dépôt-ci, ligne entière : « equipe-1 » n'est pas « equipe-19 ».
+    assert f"  OK     équipe : {code_equipe()}" in sortie.splitlines(), sortie
     for point in (
-        "équipe : accueil", "traces : dossier traces/ inscriptible", "secret dans le dépôt : ",
+        "traces : dossier traces/ inscriptible", "secret dans le dépôt : ",
         f"portefeuilles : acheteur {portefeuilles_dotes['acheteur']}, vendeur {portefeuilles_dotes['vendeur']}",
         "réseau : local, dans la liste du kit (eip155:402402)",
     ):
